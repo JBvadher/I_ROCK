@@ -1,14 +1,34 @@
 {
- "name":"i-rock-ledger",
- "main":"worker.js",
- "compatibility_date":"2026-05-01",
- "workers_dev":true,
- "preview_urls":false,
- "keep_vars":true,
- "d1_databases":[
- {"binding":"DB","database_name":"i-rock-ledger"},
- {"binding":"ARCHIVE","database_name":"i-rock-archive"}
- ],
- "triggers":{"crons":["15 * * * *"]},
- "rules":[{"type":"Text","globs":["**/*.html"],"fallthrough":true}]
+  "name": "i-rock-ledger",
+  "main": "worker.js",
+  "compatibility_date": "2026-05-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "keep_vars": true,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "i-rock-ledger",
+      "database_id": "ad3792b5-661e-4dbb-b0a4-bf5c191bb7a6"
+    },
+    {
+      "binding": "ARCHIVE",
+      "database_name": "i-rock-archive",
+      "database_id": "487f9249-c0b7-4a7a-802d-94a450a325c1"
+    }
+  ],
+  "triggers": {
+    "crons": [
+      "15 * * * *"
+    ]
+  },
+  "rules": [
+    {
+      "type": "Text",
+      "globs": [
+        "**/*.html"
+      ],
+      "fallthrough": true
+    }
+  ]
 }
