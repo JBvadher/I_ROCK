@@ -1,0 +1,7 @@
+import {build} from 'esbuild'
+import fs from 'node:fs'
+import {createHash} from 'node:crypto'
+const read=f=>fs.readFileSync(f,'utf8')
+const js=(await build({entryPoints:['index.tsx'],bundle:true,minify:true,jsx:'automatic',write:false})).outputFiles[0].text.replace('/ledger.svg','data:image/svg+xml;base64,'+Buffer.from(read('ledger.svg')).toString('base64'))
+const hash=createHash('sha256').update(js).digest('base64')
+fs.writeFileSync('ledger.html',`<!doctype html><html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none';connect-src 'self';script-src 'sha256-${hash}';style-src 'unsafe-inline';img-src data:;form-action 'none';base-uri 'none'"><title>I ROCK · Daily Ledger</title><style>${read('globals.css')+read('theme.css')}</style></head><body><div id="root"></div><script>${js}</script></body></html>`)
