@@ -1,0 +1,41 @@
+const notes=[
+'Papa, today’s work is done. Even your calculator has put its feet up. Good night!',
+'If hard work earned stars, we’d need a bigger sky. Thank you, Papa.',
+'No more sums tonight. Just count the people who love you. Start with me!',
+'Your smile is still my favourite part of coming home. Sleep well, Papa.',
+'New entry for today: one big hug from me. Paid in full. ❤️',
+'Papa, thank you for every early morning that made my life easier.',
+'Even a superhero needs a pillow. Cape off, lights out, sweet dreams!',
+'I learned how to show up every day by watching you. Thank you, Papa.',
+'The moon has taken the night shift. You’re officially off duty!',
+'Whatever the totals say, you mean the world to me. Good night, Papa.',
+'Today’s best investment? Eight hours of sleep. I’m expecting excellent returns.',
+'If I could bottle the comfort of your voice, I’d carry it everywhere.',
+'Papa, leave tomorrow for tomorrow. Tonight is for soft pillows and happy dreams.',
+'One thing I never have to calculate is how lucky I am to be your son.',
+'Breaking news: the world’s best Papa has earned a very good night’s sleep.',
+'Your kindness comes home with everyone you meet. Thank you for being you.',
+'Papa, I hope tomorrow’s first cup of chai is exactly right.',
+'My favourite life lessons never came from a book. They came from you.',
+'The stars are on duty. Let them do the worrying tonight, Papa.',
+'Thank you for all the little things you thought I never noticed. I did.',
+'If hugs came by delivery, I’d have ordered you a truckload. Sleep well!',
+'Papa, you make ordinary days feel safe. That’s a very special gift.',
+'You’re my favourite person to call for advice, even when I already know the answer.',
+'A quiet night, a happy dream and a little extra sleep. That’s my wish for you.',
+'You worked hard today. Now let the pillow do some heavy lifting!',
+'Papa, I’m proud to be your son. I hope you fall asleep smiling.',
+'Thank you for making time for me, even on your busiest days.',
+'Your smile is worth more than every rupee in this ledger. ❤️',
+'Tomorrow can wait its turn. Tonight you get the best seat in the house: bed!',
+'Papa, the best thing you gave me was the feeling that someone was always on my side.',
+'Good night to my first teacher, favourite storyteller and forever hero.'
+]
+self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()))
+self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()))
+self.addEventListener('fetch',e=>{if(e.request.mode==='navigate')e.respondWith(fetch(e.request).catch(()=>new Response('Please reconnect to open I ROCK.',{headers:{'Content-Type':'text/plain'}})))})
+self.addEventListener('push',e=>{
+ const d=Math.floor((Date.now()+19800000)/86400000)
+ e.waitUntil(self.registration.showNotification('I LOVE YOU TOO ❤️ - From Jaydip',{body:notes[d%notes.length],tag:'jaydip-'+d,icon:'/icon192.png',lang:'en-IN'}))
+})
+self.addEventListener('notificationclick',e=>{e.notification.close();e.waitUntil(self.clients.openWindow('/'))})

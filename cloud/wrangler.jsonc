@@ -19,14 +19,14 @@
   ],
   "triggers": {
     "crons": [
-      "15 * * * *"
+      "15 * * * *", "30 16 * * *", "35 16 * * *"
     ]
   },
   "rules": [
     {
       "type": "Text",
       "globs": [
-        "**/*.html"
+        "**/*.html", "**/*.txt"
       ],
       "fallthrough": true
     }

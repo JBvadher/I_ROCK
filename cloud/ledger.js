@@ -11,12 +11,13 @@ function checked(e,legacy){
  }
  if(total>e.amount||e.closed&&total===e.amount||e.kind==='Purchase'&&total!==e.amount)return null
  const {id,name,product,location,amount:price,kind,date:day,closed}=e
- return {id,name,product,location,amount:price,kind,date:day,closed,payments:e.payments.map(({date,amount,method})=>({date,amount,method}))}
+ if(e.litres!=null&&(!Number.isFinite(e.litres)||e.litres<=0||e.litres>1000000))return null
+ return {id,name,product,location,litres:e.litres??null,amount:price,kind,date:day,closed,payments:e.payments.map(({date,amount,method})=>({date,amount,method}))}
 }
 export async function init(db){await db.prepare(schema).run()}
 export async function write(db,role,{op,entry}){
- const admin=role==='admin'
- if(!admin&&['delete','restore','import'].includes(op))return 403
+ const admin=role==='admin'||role==='editor'
+ if(!admin||op==='import')return 403
  if(!['create','import','delete','restore','payment','default','reopen'].includes(op))return 400
  const e=checked(entry,op!=='create')
  if(!e)return 400
