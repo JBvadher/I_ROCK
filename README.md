@@ -1,9 +1,9 @@
-# I ROCK · Daily Ledger
+# I ROCK · Cloudflare deployment
 
-A personal sales and purchase book for use in one browser. The site is public. Records stay on your device. Never commit passwords, backup files, exports or real customer details.
+Use the cloudflare branch for the private Worker. The existing gh-pages branch is a separate local-only edition. Never commit customer records, email addresses, credentials, or backup files.
 
-- Create a unique password on the intended device and store it in a password manager. No password recovery service exists.
-- Use Backup regularly, keep a separate copy, and use Restore on a fresh browser with the original password. There is no automatic sync. Clearing site data removes the local copy.
-- The JSON backup is encrypted. CSV exports are plaintext. Lock the ledger before leaving it unattended.
-- Profit is cash received less purchases paid during the selected month. Pending balances carry across months.
-- The app uses Web Crypto AES-GCM with a 256-bit key derived by PBKDF2-SHA256 (600,000 rounds). Protect your GitHub account, browser and device. Other pages on the same origin share origin storage. Do not host untrusted code there.
+1. In Workers & Pages connect this branch as production. Use Node 24, npm install and npx wrangler deploy. The prebuilt ledger.html is bundled as text by the Worker. Only the Worker should serve it. Do not create a public assets binding. For a manual build use npm install and a current Wrangler 4 release.
+2. Bind separate D1 databases as DB and ARCHIVE. The configuration supports automatic provisioning on initial deployment. Verify the same database IDs remain attached on later deployments. Tables are created on first use. The handler denies all requests until identity is verified.
+3. Enable Cloudflare Access on the production URL. Allow only the two exact emails, require MFA via the identity provider or Access, no bypass. Disable previews. Set secrets ADMIN_EMAIL and EDITOR_EMAIL and variables ACCESS_ISSUER (https://TEAM.cloudflareaccess.com without trailing slash), ACCESS_AUD (application audience). Never place these values in Git. Sign out uses /cdn-cgi/access/logout.
+4. Test both roles, unknown-user denial, cross-device payment sync, recycle bin and scheduled archive. Only an admin should import via Move records from an older ledger. The previous encrypted backup is decrypted locally, then entries are sent over HTTPS to D1. Identical IDs are skipped, including trashed records. Review any differences manually. Keep the old copy until totals agree. New records are protected by server access controls, not the old local password.
+5. Run node test.mjs with Node 24 for SQLite tests. D1 events are append-only and uniquely versioned. Monitor scheduled Worker errors and compare SELECT MAX(seq) FROM events in both databases after each hourly archive. The archive is in the same account, not protection from losing the entire account. For recovery freeze writes, restore to a fresh database from the archive or D1 Time Travel, verify balances and sequence continuity before switching bindings. Never merge conflicting histories by sequence alone.
