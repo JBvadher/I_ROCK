@@ -371,7 +371,36 @@ function EditEntry({entry:e,rows=[],cancel,submit}){
  <button type="button" onClick={cancel}>Cancel</button></form>
 }
 
+const headlines=[
+ 'Proud of you, Papa!',
+ 'Small wins count.',
+ 'Time for a smile!',
+ 'You’ve got this, Papa.',
+ 'One step at a time.',
+ 'You make us proud.',
+ 'Chai tastes better with you.',
+ 'Here’s to a good day!',
+ 'Keep shining, Papa!',
+ 'A little rest counts too.',
+ 'You’re my hero, Papa.',
+ 'Let’s enjoy today.',
+ 'Your smile is a gift.',
+ 'I’m cheering for you!',
+ 'Take it easy, Papa.',
+ 'Love you, Papa! ❤️'
+]
+let previousHeadline=''
+function nextHeadline(){
+ let last=previousHeadline
+ try{last=localStorage.getItem('rockHeadline')||last}catch{}
+ return headlines[(headlines.indexOf(last)+1)%headlines.length]
+}
 function Page({vault,lock,offline}){
+const [headline]=useState(nextHeadline)
+useEffect(()=>{
+ previousHeadline=headline
+ try{localStorage.setItem('rockHeadline',headline)}catch{}
+},[headline])
 const rows=vault.items.filter(e=>!e.deleted)
 const [draft,id]=useState(()=>crypto.randomUUID())
 const [now,tick]=useState(today()),[revision,bump]=useState(0)
@@ -416,7 +445,12 @@ function shift(n:number){const d=new Date(month+"-01T12:00");d.setMonth(d.getMon
 const e=selected
 const warning=error&&<div role="alert">{error} <button onClick={()=>E("")}>Dismiss</button></div>
 return <><header><nav><strong><Brand/>I ROCK</strong><span><CalendarDays/>{fmt(now)}</span><button onClick={lock}><Lock/>Lock</button></nav></header>
-<main><section className="top"><div><h1>Daily Ledger</h1><p>{offline?"Offline · Showing last sync":"Shared ledger · "+season(now)[0]}</p></div>{range==="Month"&&<div className="month"><button aria-label="Previous month" onClick={()=>shift(-1)}><ChevronLeft/></button><label><CalendarDays/>{new Date(month+"-01T12:00").toLocaleDateString("en-IN",{month:"long",year:"numeric"})}<input type="month" value={month} onChange={ev=>ev.target.value&&setMonth(ev.target.value)} onClick={ev=>ev.currentTarget.showPicker?.()}/></label><button aria-label="Next month" onClick={()=>shift(1)}><ChevronRight/></button></div>}</section><section className="range"><select aria-label="Date range" value={range} onChange={ev=>{const r=ev.target.value;if(r==='This month'||r==='Last month'){setMonth(dateMonth(now.slice(0,7),r==='Last month'?-1:0));rangeSet('Month')}else rangeSet(r)}}>{['Month','Today','Yesterday','Last 7 days','Last 30 days','This month','Last month','This year','All time','Custom'].map(r=><option key={r}>{r}</option>)}</select>{range==='Custom'?<div className="pair"><label>From<input type="date" value={from} max={to} onChange={e=>e.target.value&&start(e.target.value>to?to:e.target.value)}/></label><label>To<input type="date" min={from} max={now} value={to} onChange={e=>e.target.value&&end(e.target.value<from?from:e.target.value)}/></label></div>:range!=='All time'&&<small>{fmt(bounds[0])}{bounds[1]!==bounds[0]&&' – '+fmt(bounds[1])}</small>}</section>
+<main><section className="top dashboardTitle">
+<h1>{headline}</h1>
+<div className="range quickDate"><select aria-label="Date range" value={range} onChange={ev=>{const r=ev.target.value;if(r==='This month'||r==='Last month'){setMonth(dateMonth(now.slice(0,7),r==='Last month'?-1:0));rangeSet('Month')}else rangeSet(r)}}>{['Month','Today','Yesterday','Last 7 days','Last 30 days','This month','Last month','This year','All time','Custom'].map(r=><option key={r}>{r}</option>)}</select></div>
+<p>{offline?"Offline · Showing last sync":"Shared ledger · "+season(now)[0]}</p>
+</section>
+{range!=="All time"&&<section className="range dateDetail">{range==="Month"&&<div className="month"><button aria-label="Previous month" onClick={()=>shift(-1)}><ChevronLeft/></button><label><CalendarDays/>{new Date(month+"-01T12:00").toLocaleDateString("en-IN",{month:"long",year:"numeric"})}<input type="month" value={month} onChange={ev=>ev.target.value&&setMonth(ev.target.value)} onClick={ev=>ev.currentTarget.showPicker?.()}/></label><button aria-label="Next month" onClick={()=>shift(1)}><ChevronRight/></button></div>}{range!=="Month"&&<>{range==='Custom'?<div className="pair"><label>From<input type="date" value={from} max={to} onChange={e=>e.target.value&&start(e.target.value>to?to:e.target.value)}/></label><label>To<input type="date" min={from} max={now} value={to} onChange={e=>e.target.value&&end(e.target.value<from?from:e.target.value)}/></label></div>:range!=='All time'&&<small>{fmt(bounds[0])}{bounds[1]!==bounds[0]&&' – '+fmt(bounds[1])}</small>}</>}</section>}
 
 <div className="stats">{["Received","Purchases","Pending","Net cash flow"].map((t,i)=>{const Icon=[Wallet,ShoppingBag,Clock3,TrendingUp][i];return <article key={t}><button type="button" className="cardLink" aria-label={'View '+t+' entries'} onClick={()=>jump(t)}></button><div><Icon/>{t}</div><strong className={rupee([received,spent,pending,received-spent][i]).length>7?"long":""}>{ready?rupee([received,spent,pending,received-spent][i]):"—"}</strong><small>{["Money received","Money spent",open.length+" unpaid · all months","Received − spent"][i]}</small><Art i={i}/></article>})}</div>
 {!e&&warning}

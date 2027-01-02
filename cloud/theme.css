@@ -103,3 +103,17 @@ aside[role=status] svg{background:#b8ffdc;stroke:#075c43;border-radius:50%;width
 .totals .sticks span:nth-child(2){width:28%;left:18%}
 .totals .sticks span:nth-child(3){width:28%;left:54%;background:linear-gradient(#ffc590,#ef8956)}
 .totals .monthly{grid-template-columns:1fr 1fr 1fr}
+.dashboardTitle{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 14px;align-items:center}
+.dashboardTitle h1{line-height:1.15;text-wrap:balance;overflow-wrap:anywhere}
+.dashboardTitle .quickDate{justify-self:end;grid-column:2;grid-row:1;margin:0}
+.dashboardTitle .quickDate select{cursor:pointer;min-height:44px}
+.dashboardTitle p{grid-column:1/-1;max-width:none;margin-top:0}
+.dateDetail{justify-content:flex-end}
+.dateDetail .pair{min-width:0;max-width:420px}
+.dateDetail .pair label,.dateDetail input{min-width:0}
+@media(max-width:560px){
+ .dashboardTitle{column-gap:8px}
+ .dashboardTitle h1{font-size:clamp(19px,5.5vw,24px);letter-spacing:-.6px}
+ .dashboardTitle .quickDate select{padding:8px 5px;font-size:14px}
+ .dashboardTitle p{margin-top:4px}
+}
