@@ -22,7 +22,7 @@ return <svg aria-hidden="true" viewBox="0 0 128 94" className="art" fill="none" 
 <circle cx="101" cy="70" r="16" fill="white"/><text x="101" y="77" fontSize="21" textAnchor="middle" stroke="none" fill="currentColor" fontWeight="bold">₹</text></g></svg>}
 function Payment({method,setMethod}:{method:string,setMethod:(v:string)=>void}){
 return <div className="choices">{["Cash","Google Pay"].map((m,i)=><button type="button" key={m} aria-pressed={method===m} onClick={()=>setMethod(m)}>{i?<Smartphone/>:<Banknote/>}{m}</button>)}</div>}
-import {LockKeyhole,ShieldCheck,Sparkles,KeyRound,Eye,EyeOff,Lock,PartyPopper,ChartColumn,Archive} from 'lucide-react'
+import {LockKeyhole,ShieldCheck,Sparkles,KeyRound,Eye,EyeOff,Lock,PartyPopper,ChartColumn} from 'lucide-react'
 import {Sky,season,SeasonPanel} from './seasons'
 import {Bell,Heart,Smartphone as Phone,Gift,ChevronDown as Down} from 'lucide-react'
 const offset=(d,n)=>new Date(Date.parse(d)+n*86400000).toISOString().slice(0,10)
@@ -196,9 +196,12 @@ async function sync(){
  fail(false);return true
  }catch{fail(true);return false}finally{running=false}
  }
- const timer=setInterval(()=>{if(!document.hidden)sync()},15000)
+ const refresh=()=>{if(!document.hidden)sync()}
+ const timer=setInterval(refresh,15000)
+ document.addEventListener('visibilitychange',refresh)
+ window.addEventListener('online',refresh)
  window.addEventListener('focus',sync);sync()
- return ()=>{dead=true;clearInterval(timer);window.removeEventListener('focus',sync)}
+ return ()=>{dead=true;clearInterval(timer);document.removeEventListener('visibilitychange',refresh);window.removeEventListener('online',refresh);window.removeEventListener('focus',sync)}
  },[])
  if(cloud&&location.pathname==="/recover")return <Recover vault={cloud}/>
  return cloud?<Page vault={cloud} lock={cloud.lock} offline={offline}/>:<div className="welcome"><section className="portal"><div className="vista"><Sky theme={season(today())} id="loading"/><div className="intro"><strong><Sparkles/>I ROCK</strong><h1>Daily Ledger</h1></div></div><div className="gate"><h2>{offline?'Could not connect':'Opening shared ledger…'}</h2>{offline&&<button className="primary" onClick={()=>location.reload()}>Reconnect</button>}</div></section></div>
@@ -301,7 +304,7 @@ const list=(tab==="Pending"?open:tab==="Purchases"?current.filter(x=>x.kind==="P
 function shift(n:number){const d=new Date(month+"-01T12:00");d.setMonth(d.getMonth()+n);setMonth(d.getFullYear()+"-"+String(1+d.getMonth()).padStart(2,"0"))}
 const e=selected
 const warning=error&&<div role="alert">{error} <button onClick={()=>E("")}>Dismiss</button></div>
-return <><header><nav><strong><b><Sparkles/></b>I ROCK</strong><span><CalendarDays/>{fmt(now)}</span><button title="Check for changes from other devices" onClick={async()=>{const ok=await vault.sync();N(ok?'Up to date with the cloud':ok===false?'Could not sync. Check your connection.':'Checking for changes…')}}><Archive/>{offline?"Retry":"Sync"}</button><button onClick={lock}><Lock/>Lock</button></nav></header>
+return <><header><nav><strong><b><Sparkles/></b>I ROCK</strong><span><CalendarDays/>{fmt(now)}</span><button onClick={lock}><Lock/>Lock</button></nav></header>
 <main><section className="top"><div><h1>Daily Ledger</h1><p>{offline?"Offline · Showing last sync":"Shared ledger · "+season(now)[0]}</p></div>{range==="Month"&&<div className="month"><button aria-label="Previous month" onClick={()=>shift(-1)}><ChevronLeft/></button><label><CalendarDays/>{new Date(month+"-01T12:00").toLocaleDateString("en-IN",{month:"long",year:"numeric"})}<input type="month" value={month} onChange={ev=>ev.target.value&&setMonth(ev.target.value)} onClick={ev=>ev.currentTarget.showPicker?.()}/></label><button aria-label="Next month" onClick={()=>shift(1)}><ChevronRight/></button></div>}</section><section className="range"><select aria-label="Date range" value={range} onChange={ev=>{const r=ev.target.value;if(r==='This month'||r==='Last month'){setMonth(dateMonth(now.slice(0,7),r==='Last month'?-1:0));rangeSet('Month')}else rangeSet(r)}}>{['Month','Today','Yesterday','Last 7 days','Last 30 days','This month','Last month','This year','All time','Custom'].map(r=><option key={r}>{r}</option>)}</select>{range==='Custom'?<div className="pair"><label>From<input type="date" value={from} max={to} onChange={e=>e.target.value&&start(e.target.value>to?to:e.target.value)}/></label><label>To<input type="date" min={from} max={now} value={to} onChange={e=>e.target.value&&end(e.target.value<from?from:e.target.value)}/></label></div>:range!=='All time'&&<small>{fmt(bounds[0])}{bounds[1]!==bounds[0]&&' – '+fmt(bounds[1])}</small>}</section>
 
 <div className="stats">{["Total income","Purchases","Pending","Net profit"].map((t,i)=>{const Icon=[Wallet,ShoppingBag,Clock3,TrendingUp][i];return <article key={t}><div><Icon/>{t}</div><strong className={rupee([received,spent,pending,received-spent][i]).length>7?"long":""}>{ready?rupee([received,spent,pending,received-spent][i]):"—"}</strong><small>{["Money received","Money spent",open.length+" unpaid · all months","Income − purchases"][i]}</small><Art i={i}/></article>})}</div>

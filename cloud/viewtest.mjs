@@ -13,6 +13,7 @@ let sale={id:'1',version:1,name:'Test',product:'Drink',location:'Dakor',kind:'Sa
 let buy={...sale,id:'2',kind:'Purchase',amount:2000,payments:[{amount:2000,date:d,method:'Cash'}]}
 for(let role of ['editor','admin']){
 const p=render(h(Page,{vault:{role,items:[sale,buy],history:[]}}))
+assert(!p.includes('>Sync<') && p.includes('>Lock<'))
 assert(p.includes('Dakor')&&p.includes('₹40')&&p.includes('2 L')&&p.includes('Monthly totals'))
 assert(!/Latest changes|Recycle bin|Weekly totals|Export CSV|Import entries|Backup|class="options"/.test(p))
 assert.equal(p.split('mobileHeat')[1].split('wideHeat')[0].match(/<button/g).length,30)

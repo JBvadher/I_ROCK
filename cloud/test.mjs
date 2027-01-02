@@ -85,3 +85,23 @@ console.log('Session expiry, edit, conflict and payment tests passed')
 const legacy={...fresh,id:crypto.randomUUID(),closed:true,amount:12000,location:''}
 await push('recover',200,'admin',legacy)
 await push('recover',409,'admin',legacy)
+// Two independent device sessions use the same incremental event stream.
+const family=db()
+await init(family)
+await tables(family)
+await family.prepare('INSERT INTO pins(owner,salt,proof) VALUES(?,?,?)').bind('admin',salt,proof).run()
+async function device(){
+ const result=await session(family,new Request('https://example.com/api/pin',{method:'POST',body:JSON.stringify({op:'unlock',pin:'0432'})}))
+ const Cookie=result.headers.get('Set-Cookie').split(';')[0]
+ return new Request('https://example.com/api/ledger',{headers:{Cookie}})
+}
+const phone=await device(),laptop=await device()
+assert.notEqual(phone.headers.get('Cookie'),laptop.headers.get('Cookie'))
+const reader=await session(family,laptop)
+assert.equal((await list(family,reader,0)).events.length,0)
+assert.equal(await write(family,await session(family,phone),{op:'create',entry:fresh}),200)
+const first=(await list(family,reader,0)).events[0]
+assert.equal(first.entry.id,fresh.id)
+assert.equal(await write(family,await session(family,phone),{op:'edit',entry:edit}),200)
+assert.equal((await list(family,reader,first.seq)).events[0].entry.location,'Updated')
+console.log('Two signed-in devices see the same new and edited entry')
