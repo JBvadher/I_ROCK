@@ -78,7 +78,7 @@ function greeting(date=new Date()){
  const hour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',hourCycle:'h23'}).format(date))
  return [[4,'Good night, Papa'],[6,'Rise and shine, Papa'],[9,'Good morning, Papa'],[11,'A bright morning to you, Papa'],[12,'Happy chai break, Papa'],[14,'Good afternoon, Papa'],[16,'Have a lovely afternoon, Papa'],[18,'Hello, golden hour!'],[21,'Good evening, Papa'],[24,'Sweet dreams, Papa']].find(([end])=>hour<end)[1]
 }
-function Welcome({children}){
+function Welcome(){
  const [day,setDay]=useState(today()),[state,change]=useState('loading'),[busy,wait]=useState(false),[error,fail]=useState(''),[message,say]=useState(''),[reveal,show]=useState(false)
  const [until,expire]=useState(0),[title,setTitle]=useState(()=>greeting())
  useEffect(()=>{
@@ -97,7 +97,12 @@ function Welcome({children}){
  useEffect(()=>{for(let [i,k] of ['base','mid','light'].entries())document.body.style.setProperty('--'+k,'#'+theme[i+1])
  document.querySelector('meta[name=theme-color]')?.setAttribute('content','#'+theme[1])},[day])
  useEffect(()=>{
- const started=Date.now();call('pin').then(r=>{change(r.ok?'open':'unlock');if(r.ok)expire(started+r.remaining);if(r.ok&&Date.now()-lastSeen()>86400000){say(hello());setTimeout(()=>say(''),10000)}}).catch(()=>change('retry'))
+ const started=Date.now()
+ Promise.all([call('pin'),new Promise(resolve=>setTimeout(resolve,matchMedia('(prefers-reduced-motion: reduce)').matches?0:1150))]).then(([r])=>{
+ const valid=r.ok&&started+r.remaining>Date.now()
+ change(valid?'open':'unlock')
+ if(valid){expire(started+r.remaining);if(Date.now()-lastSeen()>86400000)say(hello())}
+ }).catch(()=>change('retry'))
  function ripple(evt){
  const btn=evt.target.closest('button')
  if(!btn||matchMedia('(prefers-reduced-motion:reduce)').matches)return
@@ -107,15 +112,16 @@ function Welcome({children}){
  },[])
  async function submit(e){
  e.preventDefault();if(busy)return
- const f=new FormData(e.currentTarget),pin=String(f.get('pin'))
+ const f=new FormData(e.currentTarget),pin=String(f.get('pin'));document.activeElement?.blur()
 
  wait(true)
- try{const start=Date.now(),r=await call('pin',{op:'unlock',pin});expire(start+r.remaining);say(hello());change('open');show(true);setTimeout(()=>show(false),1550);setTimeout(()=>say(''),9000)}
+ try{const start=Date.now(),r=await call('pin',{op:'unlock',pin});expire(start+r.remaining);say(hello());change('open');show(!matchMedia('(prefers-reduced-motion: reduce)').matches)}
  catch(err){fail(err.message)}finally{wait(false)}
  }
- if(state==='open')return <>{children}{message&&<button className="happy" onClick={()=>say('')}><Heart/>{message} <X/></button>}{reveal&&<div className="unfold"><Sky theme={theme} id="reveal"/><strong>{theme[0]}</strong></div>}</>
+ if(state==='loading')return <Launch label="Opening your ledger…" theme={null}/>
+ if(state==='open')return <Gate message={message} close={()=>say('')} reveal={reveal} theme={theme}/>
  const field=(name,label)=><label>{label}<input type="password" inputMode="numeric" autoComplete="current-password" required name={name} maxLength={4} pattern="[0-9]{4}" placeholder="• • • •" onInput={e=>e.currentTarget.value=e.currentTarget.value.replace(/\D/g,'')}/></label>
- return <div className="welcome"><section className="portal"><div className="vista"><Sky theme={theme} id="cover"/><div className="intro"><strong><Sparkles/> I ROCK</strong><h1>{theme[0]}</h1><p>{theme[5]}</p></div></div><form className="gate" onSubmit={submit}><b><Heart/></b><h2>{state==='unlock'?title:state==='retry'?'Let’s reconnect':'Opening your ledger…'}</h2>
+ return <div className="welcome"><section className="portal"><div className="vista"><Sky theme={theme} id="cover"/><div className="intro"><strong><Brand/> I ROCK</strong><h1>{theme[0]}</h1><p>{theme[5]}</p></div></div><form className="gate" onSubmit={submit}><b><Heart/></b><h2>{state==='unlock'?title:state==='retry'?'Let’s reconnect':'Opening your ledger…'}</h2>
  {state==='retry'?<button className="primary" type="button" onClick={()=>location.reload()}>Try again</button>:state!=='loading'&&<><p>{theme[6]}</p>{field('pin','4-digit PIN')}{error&&<p className="danger">{error}</p>}<button className="primary" disabled={busy}><Sparkles/>{busy?'One moment…':'Open ledger'}</button></>}
  <small>❤️ from JAYDIP</small></form></section></div>
 }
@@ -174,7 +180,9 @@ function Recover({vault}){
  <p><a href="/">Return to ledger</a></p></section></main>
 }
 
-function Gate(){
+function Gate({message,close,reveal,theme}){
+ const [entering,enter]=useState(reveal)
+ useEffect(()=>{if(entering){window.scrollTo({top:0,behavior:'instant'});const t=setTimeout(()=>enter(false),2150);return ()=>clearTimeout(t)}},[entering])
  const [cloud,set]=useState(null),[offline,fail]=useState(false)
  useEffect(()=>{
  let dead=false,running=false,seq=0,items=new Map()
@@ -203,8 +211,10 @@ async function sync(){
  window.addEventListener('focus',sync);sync()
  return ()=>{dead=true;clearInterval(timer);document.removeEventListener('visibilitychange',refresh);window.removeEventListener('online',refresh);window.removeEventListener('focus',sync)}
  },[])
- if(cloud&&location.pathname==="/recover")return <Recover vault={cloud}/>
- return cloud?<Page vault={cloud} lock={cloud.lock} offline={offline}/>:<div className="welcome"><section className="portal"><div className="vista"><Sky theme={season(today())} id="loading"/><div className="intro"><strong><Sparkles/>I ROCK</strong><h1>Daily Ledger</h1></div></div><div className="gate"><h2>{offline?'Could not connect':'Opening shared ledger…'}</h2>{offline&&<button className="primary" onClick={()=>location.reload()}>Reconnect</button>}</div></section></div>
+ if(!cloud&&offline)return <main><h2>Could not connect</h2><button className="primary" onClick={()=>location.reload()}>Reconnect</button></main>
+ if(!cloud||entering)return <Launch label={reveal?'Welcome, Papa':'Opening shared ledger…'} theme={theme}/>
+ if(location.pathname==='/recover')return <Recover vault={cloud}/>
+ return <><Page vault={cloud} lock={cloud.lock} offline={offline}/>{message&&<GreetingNote message={message} close={close}/>}</>
 }
 function Suggest({name,rows,Icon,placeholder}){
 const [query,set]=useState(''),[open,toggle]=useState(false),[idx,highlight]=useState(-1)
@@ -224,23 +234,70 @@ const monthly=Array.from({length:6},(_,i)=>{
  return [key,a,a-b,b]
 }).reverse()
 const ceiling=Math.max(1,...monthly.flatMap(r=>r.slice(1).map(Math.abs))),paid=income.filter(inMonth),g=sum(paid.filter(p=>p.method==='Google Pay')),cash=sum(paid)-g
-return <section className="insights"><div className="graphs"><div className="panel"><h2><ChartColumn/>Monthly totals</h2><div className="monthly"><strong>Month</strong><strong>Received</strong><strong>Profit</strong><strong>Spent</strong>{monthly.map(([k,...values])=><div className="mrow" key={k}><small>{new Date(k+'-01T12:00').toLocaleDateString('en-GB',{month:'short',year:'2-digit'})}</small>{values.map((v,i)=><span key={i} className={v<0?'loss':''}>{rupee(v)}<u style={{width:Math.abs(v)*100/ceiling+'%'}}/></span>)}</div>)}</div></div>
-<div className="panel"><h2><Wallet/>Payment split</h2><div className="split"><div className="ring" style={{background:cash+g?'conic-gradient(#6743cc '+100*g/(g+cash)+'%,#ff966e 0)':'#efecf7'}}><b>{rupee(g+cash)}</b></div><div><p><i/>Google Pay</p><strong>{rupee(g)}</strong><p><i className="pink"/>Cash</p><strong>{rupee(cash)}</strong></div></div></div></div>
+return <section className="insights"><div className="graphs"><Months key={month} monthly={monthly} ceiling={ceiling}/><div className="panel splitPanel"><h2><Wallet/>Payment split</h2><div className="split"><div className="ring" style={{background:cash+g?'conic-gradient(#6743cc '+100*g/(g+cash)+'%,#ff966e 0)':'#efecf7'}}><b>{rupee(g+cash)}</b></div><div><p><i/>Google Pay</p><strong>{rupee(g)}</strong><p><i className="pink"/>Cash</p><strong>{rupee(cash)}</strong></div></div></div></div>
 <div className="panel mobileHeat"><h2><CalendarDays/>Last 30 days</h2><p>{day&&rolling.includes(day)?fmt(day)+' · '+rupee(daily.get(day)||0)+' received':fmt(rolling[0])+' – '+fmt(now)}</p><div className="days">{'MTWTFSS'.split('').map((s,i)=><small key={i}>{s}</small>)}{rolling.map((d,i)=>{const n=daily.get(d)||0
 return <button key={d} aria-label={fmt(d)+' '+rupee(n)} aria-pressed={day===d} style={{gridColumnStart:i?undefined:1+(new Date(d+'T12:00').getDay()+6)%7,background:n?'color-mix(in srgb,var(--base) '+(25+75*n/max)+'%,white)':'#f1eff6',color:n>max*.42?'white':'#382e4a'}} onClick={()=>pick(d)}>{d.slice(-2)==='01'?fmt(d).slice(2,5):Number(d.slice(-2))}</button>})}</div><p>Tap a date to see receipts. Darker days earned more.</p></div>
 <div className="panel wideHeat"><div className="head"><h2><CalendarDays/>Income calendar · {year}</h2></div><p>{day&&day.startsWith(String(year))?fmt(day)+' · '+rupee(daily.get(day)||0)+' received':'Select a day to see money received. Darker squares mean higher income.'}</p>
 <div className="months">{Array.from({length:count},(_,m)=><div key={m}><strong>{new Date(year,m,1).toLocaleDateString('en-IN',{month:'long'})}</strong><div className="days">{'MTWTFSS'.split('').map((d,i)=><small key={i}>{d}</small>)}{Array.from({length:new Date(year,m+1,0).getDate()},(_,d)=>{
 const date=year+'-'+String(m+1).padStart(2,'0')+'-'+String(d+1).padStart(2,'0'),v=daily.get(date)||0
 return <button key={d} style={{gridColumnStart:d?undefined:1+(new Date(year,m,1).getDay()+6)%7,background:v?['#dfd4fc','#b59af1','#8559dc','#5126a4'][Math.ceil(4*v/high)-1]:date>now?'#faf9fc':'#edeaf5',color:v>high/2?'white':'#514963'}} title={fmt(date)+' · '+rupee(v)} aria-label={fmt(date)+' '+rupee(v)} aria-pressed={date===day} onClick={()=>pick(date)}>{d+1}</button>})}</div></div>)}</div></div></section>}
+function Brand(){
+ return <i className="brandGem" aria-hidden="true"><img src="/icon512.png?v=3" alt="" decoding="sync"/></i>
+}
+function Launch({label,theme}){
+ return <div className="launch" role="status"><div className="halo"><Brand/></div><strong>I ROCK</strong><p>{label}</p>{theme&&<small>{theme[0]}</small>}</div>
+}
+function GreetingNote({message,close}){
+ useEffect(()=>{
+ let left=30000,last=Date.now(),timer
+ function update(){
+ clearTimeout(timer)
+ if(last)left-=Date.now()-last
+ last=document.hidden?0:Date.now()
+ if(last)timer=setTimeout(close,Math.max(left,0))
+ }
+ update();document.addEventListener('visibilitychange',update)
+ return ()=>{clearTimeout(timer);document.removeEventListener('visibilitychange',update)}
+ },[])
+ return <section className="happy" role="status"><Heart/><div>{message}<small>With love, Jaydip</small></div><button aria-label="Dismiss welcome note" onClick={close}><X/></button></section>
+}
+function Months({monthly,ceiling}){
+ const [choice,select]=useState('')
+ const data=[...monthly].reverse(), selected=data.find(r=>r[0]===choice)||monthly[0]
+ const labels=['Received','Profit','Spent']
+ const monthName=(k,short=false)=>new Date(k+'-01T12:00').toLocaleDateString('en-IN',{month:short?'short':'long',year:short?'2-digit':'numeric'})
+ const floor=Math.min(0,...data.map(r=>r[2])),span=ceiling-floor,zero=-floor*100/span
+ return <section className="panel totals"><div className="totalsHead"><h2><ChartColumn/>Monthly totals</h2><small>6 months</small></div>
+ <div className="summaryTile" aria-live="polite"><div>{monthName(selected[0])}</div>
+ <div className="moneyGrid" key={selected[0]}>{labels.map((label,i)=><div key={label}><small><i/>{label}</small><strong className={selected[i+1]<0?'loss':''}>{rupee(selected[i+1])}</strong></div>)}</div></div>
+ <div className="plot" role="group" aria-label="Choose a month">{data.map(([k,...vals])=><button type="button" key={k} aria-pressed={selected[0]===k} aria-label={monthName(k)+', '+vals.map((v,i)=>labels[i]+' '+rupee(v)).join(', ')} onClick={()=>select(k)}>
+ <span className="sticks"><i className="axis" style={{bottom:zero+'%'}}/>{vals.map((v,i)=><span key={i} className={v<0?'loss':''} style={{height:Math.abs(v)*100/span+'%',bottom:(zero+Math.min(v,0)*100/span)+'%',minHeight:v?2:0}}/>)}</span>
+ <span>{monthName(k,true).split(' ')[0]}</span><small>{k.slice(2,4)}</small></button>)}</div>
+ <details><summary>Compare all six months</summary><div className="monthly"><strong>Month</strong>{labels.map(l=><strong key={l}>{l}</strong>)}{monthly.map(([k,...values])=><div className="mrow" key={k}><small>{monthName(k,true)}</small>{values.map((v,i)=><span key={i} className={v<0?'loss':''}>{rupee(v)}</span>)}</div>)}</div></details></section>
+}
 function celebrate(){
-if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
-for(let i=0;i<84;i++){
-const el=document.createElement('div'),x=Math.random()*innerWidth
-el.className='confetti';el.style.left=x+'px';el.style.background=['#ffb443','#8956eb','#fb5281','#19cdb1','#6283ff'][i%5];document.body.append(el);setTimeout(()=>el.remove(),2500)
-const dx=(Math.random()-.5)*innerWidth*.94
-el.style.top='68vh';el.style.left='50%'
-el.animate([{transform:'translate(0,0) rotate(0) scale(.25)'},{transform:'translate('+dx*.77+'px,-'+(28+Math.random()*48)+'vh) rotate(360deg)',offset:.39,easing:'ease-in'},{transform:'translate('+dx+'px,36vh) rotate(850deg)',opacity:0}],{duration:1100+Math.random()*1000,easing:'cubic-bezier(.18,.55,.48,1)'}).onfinish=()=>el.remove()
-}}
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
+ const layer=document.createElement('div')
+ layer.className='shower';layer.setAttribute('aria-hidden','true')
+ document.querySelector('.shower')?.remove();document.body.append(layer)
+ const palette=['#ffd35d','#9e79ff','#ff537c','#29ddc0','#ff995e','#55acff']
+ for(let i=0;i<(innerWidth<700?48:82);i++){
+ const el=document.createElement('i'),side=i%2?1:-1
+ const dx=side*(8+Math.random()*72),peak=9+Math.random()*45
+ el.style.background=palette[i%6]
+ el.style.left=side>0?'5%':'95%'
+ layer.append(el)
+ const move=(x,y,r)=>'translate3d('+x+'vw,'+y+'vh,0) rotate('+r+'deg)'
+ el.animate([
+ {transform:move(0,90,0),opacity:0},
+ {transform:move(dx*.11,68,68),opacity:1,offset:.09,easing:'cubic-bezier(.16,.65,.47,1)'},
+ {transform:move(dx*.8,peak,225),offset:.37,easing:'ease-in'},
+ {transform:move(dx,peak+20,330),offset:.61,opacity:1},
+ {transform:move(dx-side*7,106,580),opacity:0}
+ ],{duration:4100+Math.random()*1600,delay:Math.random()*820,fill:'both'})
+ }
+ setTimeout(()=>layer.remove(),6700)
+}
 function EditEntry({entry:e,cancel,submit}){
  const [kind,type]=useState(e.kind),[date,setDate]=useState(e.date),[value,total]=useState(String(e.amount/100))
  const [payments,set]=useState(()=>e.payments.map(p=>({...p,value:String(p.amount/100)})))
@@ -276,7 +333,7 @@ const [draft,id]=useState(()=>crypto.randomUUID())
 const [now,tick]=useState(today()),[revision,bump]=useState(0)
 useEffect(()=>{const id=setInterval(()=>tick(today()),15000);return ()=>clearInterval(id)},[])
 const [month,setMonth]=useState(today().slice(0,7)),[kind,K]=useState("Sale"),[mode,M]=useState("Paid"),[method,P]=useState("Google Pay"),[tab,T]=useState("All entries"),[q,Q]=useState(""),[selected,S]=useState<Entry|null>(null),[busy,B]=useState(false),ready=!offline,[error,E]=useState(""),[note,N]=useState(""),[payMethod,PM]=useState("Google Pay"),[amount,A]=useState(""),[action,H]=useState("")
-useEffect(()=>{if(note){const t=setTimeout(()=>N(""),2800);return ()=>clearTimeout(t)}},[note])
+useEffect(()=>{if(note){const t=setTimeout(()=>N(""),5200);return ()=>clearTimeout(t)}},[note])
 async function save(e:Entry,remove=false,edit=false){
 B(true);E("")
 try{
@@ -304,7 +361,7 @@ const list=(tab==="Pending"?open:tab==="Purchases"?current.filter(x=>x.kind==="P
 function shift(n:number){const d=new Date(month+"-01T12:00");d.setMonth(d.getMonth()+n);setMonth(d.getFullYear()+"-"+String(1+d.getMonth()).padStart(2,"0"))}
 const e=selected
 const warning=error&&<div role="alert">{error} <button onClick={()=>E("")}>Dismiss</button></div>
-return <><header><nav><strong><b><Sparkles/></b>I ROCK</strong><span><CalendarDays/>{fmt(now)}</span><button onClick={lock}><Lock/>Lock</button></nav></header>
+return <><header><nav><strong><Brand/>I ROCK</strong><span><CalendarDays/>{fmt(now)}</span><button onClick={lock}><Lock/>Lock</button></nav></header>
 <main><section className="top"><div><h1>Daily Ledger</h1><p>{offline?"Offline · Showing last sync":"Shared ledger · "+season(now)[0]}</p></div>{range==="Month"&&<div className="month"><button aria-label="Previous month" onClick={()=>shift(-1)}><ChevronLeft/></button><label><CalendarDays/>{new Date(month+"-01T12:00").toLocaleDateString("en-IN",{month:"long",year:"numeric"})}<input type="month" value={month} onChange={ev=>ev.target.value&&setMonth(ev.target.value)} onClick={ev=>ev.currentTarget.showPicker?.()}/></label><button aria-label="Next month" onClick={()=>shift(1)}><ChevronRight/></button></div>}</section><section className="range"><select aria-label="Date range" value={range} onChange={ev=>{const r=ev.target.value;if(r==='This month'||r==='Last month'){setMonth(dateMonth(now.slice(0,7),r==='Last month'?-1:0));rangeSet('Month')}else rangeSet(r)}}>{['Month','Today','Yesterday','Last 7 days','Last 30 days','This month','Last month','This year','All time','Custom'].map(r=><option key={r}>{r}</option>)}</select>{range==='Custom'?<div className="pair"><label>From<input type="date" value={from} max={to} onChange={e=>e.target.value&&start(e.target.value>to?to:e.target.value)}/></label><label>To<input type="date" min={from} max={now} value={to} onChange={e=>e.target.value&&end(e.target.value<from?from:e.target.value)}/></label></div>:range!=='All time'&&<small>{fmt(bounds[0])}{bounds[1]!==bounds[0]&&' – '+fmt(bounds[1])}</small>}</section>
 
 <div className="stats">{["Total income","Purchases","Pending","Net profit"].map((t,i)=>{const Icon=[Wallet,ShoppingBag,Clock3,TrendingUp][i];return <article key={t}><div><Icon/>{t}</div><strong className={rupee([received,spent,pending,received-spent][i]).length>7?"long":""}>{ready?rupee([received,spent,pending,received-spent][i]):"—"}</strong><small>{["Money received","Money spent",open.length+" unpaid · all months","Income − purchases"][i]}</small><Art i={i}/></article>})}</div>
@@ -346,4 +403,4 @@ class Recovery extends Component {
  render(){return this.state.failed?<main><h2>Let’s reopen your ledger</h2><button className="primary" onClick={()=>location.reload()}>Try again</button></main>:this.props.children}
 }
 import {createRoot} from "react-dom/client"
-createRoot(document.getElementById("root")!).render(<Recovery><Welcome><Gate/></Welcome></Recovery>)
+createRoot(document.getElementById("root")!).render(<Recovery><Welcome/></Recovery>)

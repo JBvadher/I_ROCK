@@ -26,3 +26,11 @@ console.log('Rendered both user views, month totals, mobile heatmap and theme da
 
 assert(render(h(EditEntry,{entry:sale})).includes('Save changes'))
 assert.equal(new Set(Array.from({length:24},(_,i)=>greeting(new Date(Date.UTC(2027,0,1,i))))).size,10)
+const loss=render(h(Page,{vault:{items:[buy]}}))
+assert(loss.includes('class="loss"')&&loss.includes('Profit ₹-20'))
+assert.equal(loss.split('class="plot"')[1].split('</details>')[0].match(/aria-pressed=/g).length,6)
+const none=render(h(Page,{vault:{items:[]}}))
+assert(!none.includes('NaN')&&!none.includes('Infinity'))
+assert(render(h(Gate,{reveal:true,theme:season(d)})).includes('Welcome, Papa'))
+assert(render(h(Welcome)).includes('/icon512.png?v=3'))
+console.log('Six months, loss, empty chart, branded launch and reveal passed')

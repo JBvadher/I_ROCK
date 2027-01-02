@@ -23,11 +23,6 @@ body:after{transform:none;background-size:187px 165px}
 .motif{animation:bob 5s ease-in-out infinite}.sun,.wheel,.petals,.dance,.thread{animation:turn 42s linear infinite}.dance{animation-duration:12s}.powder,.star,.lotus{animation:bloom 4s ease-in-out infinite}.sail,.kite,.feather{animation:drift 6s ease-in-out infinite}.bird{animation:fly 11s ease-in-out infinite}.drop{animation:drizzle 2.5s linear infinite}
 @keyframes turn{to{rotate:360deg}}@keyframes fly{50%{translate:45px -14px}}@keyframes bloom{50%{scale:1.09;rotate:8deg}}@keyframes drift{50%{rotate:-9deg;translate:-15px -12px}}@keyframes drizzle{0%{translate:0 -28px;opacity:0}45%{opacity:1}100%{translate:-15px 50px;opacity:0}}
 .gate input{font-size:23px;letter-spacing:10px;text-align:center;padding:0 5px;font-variant-numeric:tabular-nums}.gate .primary svg{animation:bloom 1.4s infinite}
-.unfold{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:var(--base);animation:openSky 1.54s cubic-bezier(.57,.04,.29,1) forwards;pointer-events:none}
-.unfold strong{position:absolute;font-size:clamp(26px,6vw,76px);letter-spacing:-.04em;color:white;text-shadow:0 6px 22px #281f5d55;animation:enter .45s both;top:22%}.unfold .sky{animation:zoomIn 1.5s ease-out both}
-@keyframes openSky{0%,45%{clip-path:circle(115% at 50% 45%)}100%{clip-path:circle(0% at 50% 45%)}}
-@keyframes zoomIn{from{scale:1.22}to{scale:1}}
-.happy{position:fixed;left:50%;bottom:22px;translate:-50% 0;max-width:92vw;width:max-content;z-index:15;min-height:58px;background:var(--base);box-shadow:0 10px 48px #18123238;color:white;border:0;padding:16px 20px;text-align:left;border-radius:21px;font-size:16px;line-height:1.42;animation:enter .42s 1.28s both}.happy svg:first-child{color:#ffadb4;fill:currentColor}.happy:hover{color:white;background:var(--base)}
 .pulse{position:fixed;width:14px;height:14px;pointer-events:none;z-index:101;border-radius:50%;background:var(--light);translate:-50% -50%;animation:flash .6s forwards}
 @keyframes flash{from{scale:.2;opacity:.8}to{scale:5;opacity:0}}
 button{touch-action:manipulation;transition:background .2s,color .2s,box-shadow .2s,transform .2s cubic-bezier(.2,.9,.28,1.6)}button:active{transform:scale(.94)}
@@ -41,5 +36,60 @@ button{touch-action:manipulation;transition:background .2s,color .2s,box-shadow 
 .signout{margin:14px auto 30px;background:none;color:var(--muted);border:0}
 @media(max-width:760px){.mobileHeat{display:block}.wideHeat{display:none}.mobileHeat .days button{font-size:15px;min-height:37px}.mobileHeat .days{gap:5px}.mobileHeat .days button[aria-pressed=true]{outline-offset:1px}.graphs .split{margin-top:18px}.monthly{font-size:14px;column-gap:5px}.monthly strong,.monthly small{font-size:13px}.range{gap:8px}.range .pair{grid-template-columns:1fr 1fr;width:100%}.range small{font-size:13px}.seasonEnd{display:block}.seasonEnd .sky{height:185px;mask-image:linear-gradient(black 82%,transparent)}.seasonEnd>div{padding:8px 20px 20px}.extras{gap:6px}.extras button{padding:0 6px;font-size:14px}.extras svg{width:17px}.vista{min-height:232px}.vista .sky{height:100%;mask-image:linear-gradient(to right,#0003,#000 72%)}.intro{padding:30px 6%;max-width:61%}.intro h1{margin:22px 0 8px;letter-spacing:-1px}.intro p{font-size:15px}.ledger{overflow:visible;max-height:none}.happy{font-size:15px}.top h1{font-size:22px}.top p{max-width:148px}.welcome{padding:10px 3%}.gate{padding:22px 6%}.gate label{margin:13px 0 0}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.pulse,.unfold{display:none}.happy{animation:none}}
-.profiles{display:flex;gap:6px;padding:4px;background:#f3f0fa;border-radius:16px}.profiles button{flex:1;border-radius:12px;color:#483865;background:transparent;min-height:44px;font-weight:700}.profiles [aria-pressed=true]{background:var(--base);color:white;box-shadow:0 3px 10px #35215335}details.panel summary{cursor:pointer;font-weight:700}
 dialog:has(.edit){max-height:90svh;overflow:auto;overscroll-behavior:contain}.edit section{padding:12px;border-radius:16px;background:#f6f4fd;margin:14px 0}.edit select{width:100%;padding:12px;border-radius:12px;font:inherit;border:1px solid #dedce9}.edit button{min-height:42px}.edit label{display:block;margin-top:12px}
+/* App launch and shared brand */
+.brandGem{display:inline-grid;position:relative;width:42px;height:42px;flex:none;border-radius:28%;overflow:hidden;box-shadow:0 4px 12px #25134736,0 0 0 1px #ffffff54;isolation:isolate}
+.brandGem img{display:block;width:100%;height:100%}
+.brandGem:after{content:"";position:absolute;inset:-40%;background:linear-gradient(105deg,transparent 38%,#ffffff69 50%,transparent 62%);animation:glint 7s ease-in-out infinite}
+@keyframes glint{0%,65%{transform:translateX(-100%)}93%,100%{transform:translateX(100%)}}
+.launch{position:fixed;inset:0;z-index:120;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 46%,#553390 0,#281851 39%,#140d30 82%);color:white;text-align:center;overflow:hidden}
+.launch .halo{position:relative;display:grid;place-items:center;width:clamp(96px,26vw,132px);aspect-ratio:1;margin:0 0 46px;animation:liftGem .92s cubic-bezier(.16,.84,.22,1) both}
+.launch .brandGem{width:100%;height:100%;box-shadow:0 15px 50px #100539ab,0 0 0 1px #dfd3ff73,0 0 48px #9770ff73}
+.launch .brandGem:after{animation:glint 1.4s -.45s both}
+.halo:before,.halo:after{content:"";position:absolute;inset:-17%;border-radius:50%;border:1px solid #dcb6ff4a;border-top-color:#81f8ff;border-left-color:transparent;animation:orbitBrand 3.8s linear infinite}
+.halo:after{inset:-27%;border-top-color:#ffd696;border-right-color:transparent;animation-duration:5s;animation-direction:reverse}
+@keyframes orbitBrand{to{transform:rotate(360deg)}}
+@keyframes liftGem{from{opacity:.1;transform:translateY(12px) scale(.8) rotate(-7deg)}}
+.launch strong{color:#fff;letter-spacing:.22em;font-size:27px;padding-left:.22em}
+.launch p{font-size:18px;color:#f6efff;margin:12px 0 7px}
+.launch small{color:#ffdb96;font-size:15px}
+.portal,main{animation:softIn .42s ease-out both}
+@keyframes softIn{from{opacity:.25}to{opacity:1}}
+.intro .brandGem{width:38px;height:38px}
+.happy{position:fixed;bottom:calc(18px + env(safe-area-inset-bottom));left:50%;translate:-50% 0;width:min(92vw,505px);z-index:14;display:flex;align-items:center;gap:13px;padding:18px 10px 18px 20px;border:1px solid #ffffff50;background:linear-gradient(120deg,#28194c,var(--base));color:#fff;box-shadow:0 14px 44px #1a093f45;border-radius:24px;font-size:18px;line-height:1.52;animation:enter .5s .22s both}
+.happy>svg{fill:#ff92ad;color:#ff92ad;width:24px;height:24px}.happy small{display:block;color:#ffddae;font-size:14px;margin-top:5px}.happy button{width:44px;height:44px;flex:none;justify-content:center;background:#ffffff16;color:white;border:0;border-radius:50%;margin-left:auto}
+.shower{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:101}
+.shower i{position:absolute;width:10px;height:15px;border-radius:3px;top:0}.shower i:nth-child(3n){width:17px;height:17px;clip-path:polygon(50% 0,63% 37%,100% 50%,63% 63%,50% 100%,37% 63%,0 50%,37% 37%)}.shower i:nth-child(4n){border-radius:50%;width:9px;height:9px}
+aside[role=status]{z-index:18;bottom:calc(18px + env(safe-area-inset-bottom));border-radius:22px;padding:16px 22px;pointer-events:none;background:linear-gradient(115deg,#1a1742,#47277e);box-shadow:0 16px 48px #28116138;animation:win 5.2s both;font-size:17px}
+aside[role=status] svg{background:#b8ffdc;stroke:#075c43;border-radius:50%;width:31px;height:31px;padding:5px;stroke-width:3;stroke-dasharray:32;animation:drawTick 1.1s ease-out both}
+@keyframes drawTick{from{stroke-dashoffset:32}}
+@keyframes win{0%{opacity:0;transform:translate(-50%,18px) scale(.88)}12%,89%{opacity:1;transform:translate(-50%,0) scale(1)}100%{opacity:0;transform:translate(-50%,-12px)}}
+/* Six months on one common scale */
+.graphs{grid-template-columns:minmax(0,1.7fr) minmax(285px,1fr);align-items:stretch}
+.totals{--mint:#53e4bf;--gold:#ffb978;--iris:#bcacff;overflow:hidden;font-variant-numeric:tabular-nums}
+.totalsHead,.moneyGrid small{display:flex;align-items:center;gap:6px}
+.totalsHead{justify-content:space-between;margin-bottom:16px}.totalsHead h2{margin:0}.totalsHead>small{background:#f0edfb;color:#574688;font-size:13px;border-radius:18px;padding:6px 11px;white-space:nowrap}
+.summaryTile{position:relative;overflow:hidden;border-radius:21px;background:radial-gradient(ellipse at top right,#7751ae,transparent 60%),linear-gradient(110deg,#211939,#382167);color:white;padding:20px}
+.summaryTile:before{content:"";position:absolute;top:-140px;right:-100px;width:260px;height:200px;transform:rotate(-34deg);border-radius:50%;box-shadow:0 0 0 1px #fff2,0 0 0 12px #fff1,0 0 0 24px #fff1,0 0 0 36px #fff1}
+.summaryTile>div:first-child{font-size:17px;font-weight:600;letter-spacing:.01em}
+.moneyGrid{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:20px;animation:enter .32s both}
+.moneyGrid small{color:#f2edff;font-size:14px}.moneyGrid strong{display:block;color:white;font-size:clamp(18px,1.7vw,27px);margin-top:6px;letter-spacing:-.04em;overflow-wrap:anywhere}.moneyGrid>div:nth-child(2) strong{color:var(--mint)}.moneyGrid>div:nth-child(2) strong.loss{color:#ffadc3}
+.moneyGrid i{display:block;flex:none;width:9px;height:9px;border-radius:50%;background:var(--iris)}.moneyGrid>div:nth-child(2) i{background:var(--mint)}.moneyGrid>div:last-child i{background:var(--gold)}
+.plot{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px;margin:16px 0}
+.plot button{border-radius:15px;display:flex;flex-direction:column;gap:3px;align-items:center;padding:10px 2px;border:1px solid transparent;min-height:0;color:#39285f;font-size:15px;font-weight:650}
+.plot button[aria-pressed=true]{background:#f3efff;border-color:#cfbef9;color:#482097}
+.plot small{font-size:12px;color:#70638b}.sticks{position:relative;height:115px;display:block;width:100%;margin-bottom:8px;background:repeating-linear-gradient(to top,#8d77b826 0 1px,transparent 1px 25%)}
+.sticks .axis{position:absolute;height:1px;width:100%;left:0;background:#b6abc9}
+.sticks span{position:absolute;border-radius:6px 6px 2px 2px;background:linear-gradient(#ad98ff,#7551d1);transition:height .58s,bottom .58s;width:20%;left:15%}
+.sticks span:nth-child(3){left:40%;background:linear-gradient(#42dcb1,#109e83)}.sticks span:nth-child(4){left:65%;background:linear-gradient(#ffc590,#ef8956)}.sticks span.loss{background:linear-gradient(#e64168,#fe92b5);border-radius:2px 2px 6px 6px}
+.totals summary{border-top:1px solid #eee9f7;padding:15px 0 2px;color:var(--base);font-size:15px}
+.splitPanel{display:flex;flex-direction:column}.graphs .split{margin:auto 0;flex-direction:column;gap:22px}.graphs .ring{width:65%;max-width:212px;padding:22px}.graphs .split>div:last-child{display:grid;grid-template-columns:auto auto;justify-content:space-between;align-items:center;width:100%;gap:12px}.split p{margin:0}.split strong{justify-content:flex-end;overflow-wrap:anywhere}
+@media(max-width:960px){.graphs{grid-template-columns:1fr}.graphs .split{flex-direction:row;justify-content:center;margin:16px 0}.graphs .split>div:last-child{width:auto}.graphs .ring{width:38%;padding:14px}}
+@media(max-width:760px){
+ body{background-attachment:scroll}body:before,body:after{animation:none}
+ .welcome{display:flex;align-items:center;justify-content:center;min-height:100svh;padding:14px 4%}.portal{width:100%;flex:none}.vista{height:auto;min-height:205px}.intro{max-width:72%;padding:21px 5%}.intro h1{margin:15px 0 5px;font-size:27px}.intro p{font-size:15px;line-height:1.35}.vista .sky{mask-image:linear-gradient(to right,#0001,#0005 44%,#000 90%)}.gate h2{font-size:24px;line-height:1.2}.gate{padding:20px 6%}.gate small{margin-top:18px}
+ .summaryTile{padding:16px 12px}.moneyGrid{gap:6px;margin-top:13px}.moneyGrid small{font-size:13px;gap:4px}.moneyGrid i{width:7px;height:7px}.moneyGrid strong{font-size:17px}.plot button{font-size:13px}.sticks{height:88px}.totalsHead h2{font-size:19px}.graphs .split{gap:12px}.graphs .split>div:last-child{display:block}.split strong{margin:4px 0 12px;justify-content:start}.split p{font-size:14px}.graphs .ring{width:44%;max-width:160px}
+ .happy{font-size:17px;gap:10px;padding:15px 9px 15px 15px}.happy>svg{display:none}
+}
+@media(max-width:380px){.totalsHead>small{display:none}.moneyGrid small{font-size:12px}.summaryTile{padding:14px 8px}.moneyGrid strong{font-size:16px}.moneyGrid i{display:none}}
+@media(prefers-reduced-motion:reduce){.launch .halo,.launch .halo:before,.launch .halo:after,.brandGem:after,.plot *,.happy,aside{animation:none!important;transition:none!important}}
