@@ -10,7 +10,7 @@ export default {
  async scheduled(event,env){if(event.cron==='15 * * * *')return archive(env);await tables(env.DB);await notify(env,event.scheduledTime)},
  async fetch(req,env){
   const url=new URL(req.url)
-  if(url.pathname==='/'&&req.method==='GET')return new Response(html,{headers:{...headers,'Content-Type':'text/html; charset=utf-8'}})
+  if(['/','/recover'].includes(url.pathname)&&req.method==='GET')return new Response(html,{headers:{...headers,'Content-Type':'text/html; charset=utf-8'}})
   if(req.method==='GET'){const resource=asset(url.pathname);if(resource)return resource}
   if(!['/api/ledger','/api/pin','/api/push'].includes(url.pathname))return fail(404)
   if(req.method!=='GET'&&(req.method!=='POST'||req.headers.get('Origin')!==url.origin||req.headers.get('Content-Type')!=='application/json'))return fail(403)

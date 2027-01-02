@@ -74,28 +74,30 @@ function Extras(){
  return <section className="extras">{!hide&&<button onClick={async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null}else tell('Android Chrome: open ⋮ and choose Add to Home screen or Install app. On iPhone use Share, then Add to Home Screen.')}}><Phone/>Install app</button>}<button disabled={busy} onClick={toggle} aria-pressed={on}><Bell/>{busy?'Updating…':on?'10 PM notes on':'Enable 10 PM notes'}</button>{note&&<p role="status" onClick={()=>tell('')}>{note}</p>}</section>
 }
 function lastSeen(){try{return Number(localStorage.rockLast||0)}catch{return 0}}
-const person=id=>id==='admin'?'Jaydip':'Bhupat'
-function FamilyPin(){
- const [missing,set]=useState(null),[msg,tell]=useState('')
- useEffect(()=>{call('pin').then(r=>set(r.missing)).catch(()=>{})},[])
- if(!missing)return msg?<p role="status">{msg}</p>:null
- async function save(e){
- e.preventDefault()
- const f=new FormData(e.currentTarget),pin=f.get('pin')
- if(pin!==f.get('confirm'))return tell('The two PINs need to match.')
- try{await call('pin',{op:'create',owner:missing,pin});tell(person(missing)+' can now open the ledger with this PIN.');set(null)}catch(err){tell(err.message)}
- }
- return <details className="panel"><summary>Set up {person(missing)}’s PIN</summary><form className="gate" onSubmit={save}><p>Use this PIN on any device to open the same ledger.</p>{['pin','confirm'].map((name,i)=><label key={name}>{i?'Confirm PIN':'New 4-digit PIN'}<input name={name} required type="password" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} autoComplete="new-password"/></label>)}<button className="primary">Save PIN</button><p role="status">{msg}</p></form></details>
+function greeting(date=new Date()){
+ const hour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',hourCycle:'h23'}).format(date))
+ return [[4,'Good night, Papa'],[6,'Rise and shine, Papa'],[9,'Good morning, Papa'],[11,'A bright morning to you, Papa'],[12,'Happy chai break, Papa'],[14,'Good afternoon, Papa'],[16,'Have a lovely afternoon, Papa'],[18,'Hello, golden hour!'],[21,'Good evening, Papa'],[24,'Sweet dreams, Papa']].find(([end])=>hour<end)[1]
 }
 function Welcome({children}){
  const [day,setDay]=useState(today()),[state,change]=useState('loading'),[busy,wait]=useState(false),[error,fail]=useState(''),[message,say]=useState(''),[reveal,show]=useState(false)
- const [owner,choose]=useState(()=>{try{return localStorage.rockOwner==='admin'?'admin':'editor'}catch{return 'editor'}})
+ const [until,expire]=useState(0),[title,setTitle]=useState(()=>greeting())
+ useEffect(()=>{
+ const t=setInterval(()=>setTitle(greeting()),30000)
+ return ()=>clearInterval(t)
+ },[])
+ useEffect(()=>{
+ if(!until)return
+ const check=()=>{if(Date.now()>=until){change('unlock');expire(0);say('');fail('');show(false)}}
+ const t=setTimeout(check,Math.max(0,until-Date.now())+10)
+ window.addEventListener('pageshow',check);document.addEventListener('visibilitychange',check)
+ return ()=>{clearTimeout(t);window.removeEventListener('pageshow',check);document.removeEventListener('visibilitychange',check)}
+ },[until])
  const theme=season(day)
  useEffect(()=>{const t=setInterval(()=>setDay(today()),30000);return ()=>clearInterval(t)},[])
  useEffect(()=>{for(let [i,k] of ['base','mid','light'].entries())document.body.style.setProperty('--'+k,'#'+theme[i+1])
  document.querySelector('meta[name=theme-color]')?.setAttribute('content','#'+theme[1])},[day])
  useEffect(()=>{
- call('pin').then(r=>{change(r.ok?'open':'unlock');if(r.ok)try{localStorage.rockOwner=r.owner}catch{};if(r.ok&&Date.now()-lastSeen()>86400000){say(hello());setTimeout(()=>say(''),10000)}}).catch(()=>change('retry'))
+ const started=Date.now();call('pin').then(r=>{change(r.ok?'open':'unlock');if(r.ok)expire(started+r.remaining);if(r.ok&&Date.now()-lastSeen()>86400000){say(hello());setTimeout(()=>say(''),10000)}}).catch(()=>change('retry'))
  function ripple(evt){
  const btn=evt.target.closest('button')
  if(!btn||matchMedia('(prefers-reduced-motion:reduce)').matches)return
@@ -108,13 +110,13 @@ function Welcome({children}){
  const f=new FormData(e.currentTarget),pin=String(f.get('pin'))
 
  wait(true)
- try{await call('pin',{op:'unlock',pin,owner});try{localStorage.rockOwner=owner}catch{};say(hello());change('open');show(true);setTimeout(()=>show(false),1550);setTimeout(()=>say(''),9000)}
+ try{const start=Date.now(),r=await call('pin',{op:'unlock',pin});expire(start+r.remaining);say(hello());change('open');show(true);setTimeout(()=>show(false),1550);setTimeout(()=>say(''),9000)}
  catch(err){fail(err.message)}finally{wait(false)}
  }
  if(state==='open')return <>{children}{message&&<button className="happy" onClick={()=>say('')}><Heart/>{message} <X/></button>}{reveal&&<div className="unfold"><Sky theme={theme} id="reveal"/><strong>{theme[0]}</strong></div>}</>
  const field=(name,label)=><label>{label}<input type="password" inputMode="numeric" autoComplete="current-password" required name={name} maxLength={4} pattern="[0-9]{4}" placeholder="• • • •" onInput={e=>e.currentTarget.value=e.currentTarget.value.replace(/\D/g,'')}/></label>
- return <div className="welcome"><section className="portal"><div className="vista"><Sky theme={theme} id="cover"/><div className="intro"><strong><Sparkles/> I ROCK</strong><h1>{theme[0]}</h1><p>{theme[5]}</p></div></div><form className="gate" onSubmit={submit}><b><Heart/></b><h2>{state==='unlock'?'Welcome back':state==='retry'?'Let’s reconnect':'Opening your ledger…'}</h2>
- {state==='retry'?<button className="primary" type="button" onClick={()=>location.reload()}>Try again</button>:state!=='loading'&&<><p>{theme[6]}</p><div className="profiles">{['editor','admin'].map(id=><button key={id} type="button" disabled={busy} aria-pressed={owner===id} onClick={()=>{choose(id);fail('')}}>{person(id)}</button>)}</div><div key={owner}>{field('pin','4-digit PIN')}</div>{error&&<p className="danger">{error}</p>}<button className="primary" disabled={busy}><Sparkles/>{busy?'One moment…':'Open ledger'}</button></>}
+ return <div className="welcome"><section className="portal"><div className="vista"><Sky theme={theme} id="cover"/><div className="intro"><strong><Sparkles/> I ROCK</strong><h1>{theme[0]}</h1><p>{theme[5]}</p></div></div><form className="gate" onSubmit={submit}><b><Heart/></b><h2>{state==='unlock'?title:state==='retry'?'Let’s reconnect':'Opening your ledger…'}</h2>
+ {state==='retry'?<button className="primary" type="button" onClick={()=>location.reload()}>Try again</button>:state!=='loading'&&<><p>{theme[6]}</p>{field('pin','4-digit PIN')}{error&&<p className="danger">{error}</p>}<button className="primary" disabled={busy}><Sparkles/>{busy?'One moment…':'Open ledger'}</button></>}
  <small>❤️ from JAYDIP</small></form></section></div>
 }
 async function api(payload?,cursor=0){
@@ -122,10 +124,60 @@ async function api(payload?,cursor=0){
  if(r.status===401)location.reload();if(!r.ok)throw Error(r.status===409?'This record has changed. Refresh before retrying.':r.status===400?'Check the entry details and dates.':'Check connection and sign-in. Verify the entry before retrying.')
  return r.json()
 }
+const enc=new TextEncoder(),random=n=>crypto.getRandomValues(new Uint8Array(n))
+const from=s=>Uint8Array.from(atob(s),x=>x.charCodeAt(0))
+const to=x=>{let s='';for(let i=0;i<x.length;i+=8192)s+=String.fromCharCode(...x.subarray(i,i+8192));return btoa(s)}
+async function unlock(password,source){
+const value=source?JSON.parse(source):null
+if(source&&value?.format!=='IROCK2')throw Error()
+const salt=value?from(value.salt):random(16)
+const base=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveKey'])
+const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])
+const rows=value?JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:from(value.iv)},key,from(value.data)))):[]
+return {rows}
+}
+function Recover({vault}){
+ const [raw,load]=useState(''),[rows,show]=useState([]),[note,tell]=useState(''),[busy,wait]=useState(false)
+ useEffect(()=>{
+ const origin='https://jbvadher.github.io'
+ function receive(e){if(e.origin===origin&&e.source===window.opener&&typeof e.data?.legacy==='string')load(e.data.legacy)}
+ window.addEventListener('message',receive)
+ window.opener?.postMessage('ledger-ready',origin)
+ return ()=>window.removeEventListener('message',receive)
+ },[])
+ async function preview(ev){
+ ev.preventDefault()
+ try{
+ const pw=new FormData(ev.currentTarget).get('password')
+ const list=raw.trim().startsWith('[')?JSON.parse(raw):(await unlock(pw,raw)).rows
+ if(!Array.isArray(list)||!list.every(r=>r&&typeof r.id==='string'&&typeof r.name==='string'&&Number.isSafeInteger(r.amount)&&Array.isArray(r.payments)))throw Error()
+ const ids=new Set(vault.items.map(item=>item.id))
+ const missing=list.filter(r=>!ids.has(r.id)&&ids.add(r.id))
+ show(missing);tell(missing.length+' new entries found. Existing records will stay unchanged.')
+ }catch{show([]);tell('Check the original file and its old password. No entries added.')}
+ }
+ async function save(){
+ wait(true)
+ let n=0
+ for(const entry of rows){
+ try{await api({op:'recover',entry});n++}catch{break}
+ }
+ await vault.sync();show(rows.slice(n));wait(false)
+ tell(n+' entries added.'+(rows.length>n?' Recovery paused. Preview again to check remaining records.':' Select All time in the ledger to see older dates.'))
+ }
+ return <main><section className="panel"><h2>Recover older entries</h2><p>Select the original I ROCK or Daily Ledger file if this browser didn’t send it automatically.</p>
+ <input type="file" disabled={busy} onChange={async ev=>{const file=ev.target.files?.[0];if(file){show([]);tell('');load(await file.text())}}}/>
+ {raw&&<form onSubmit={preview}><p>Saved data received</p>{!raw.trim().startsWith('[')&&<label>Old I ROCK password<input name="password" type="password" required autoComplete="off"/></label>}<button className="primary" disabled={busy}>Preview entries</button></form>}
+ <p role="status">{note}</p>
+ {rows.map(r=><p key={r.id}>{r.date} · {r.name} · {r.product} · {rupee(r.amount)}</p>)}
+ {!!rows.length&&<button className="primary" disabled={busy} onClick={save}>{busy?'Saving…':'Add these entries to the shared ledger'}</button>}
+ <p><a href="/">Return to ledger</a></p></section></main>
+}
+
 function Gate(){
  const [cloud,set]=useState(null),[offline,fail]=useState(false)
  useEffect(()=>{
- let dead=false,running=false,seq=0,items=new Map(),history=[],last=Date.now()
+ let dead=false,running=false,seq=0,items=new Map()
  async function lock(){try{await call('pin',{op:'lock'});location.reload()}catch{alert('Could not lock. Please reconnect and try again.')}}
 async function sync(){
  if(dead||running)return
@@ -137,17 +189,18 @@ async function sync(){
  page=await api(null,seq)
  if(dead)return
  for(const event of page.events){
- items.set(event.entry.id,event.entry);history.unshift(event);seq=event.seq
+ items.set(event.entry.id,event.entry);seq=event.seq
  }
  }while(page.events.length===100)
- set({role:page.role,items:[...items.values()].reverse(),history:history.slice(0,100),sync,lock})
- fail(false)
- }catch{fail(true)}finally{running=false}
+ set({role:page.role,items:[...items.values()].reverse(),sync,lock})
+ fail(false);return true
+ }catch{fail(true);return false}finally{running=false}
  }
  const timer=setInterval(()=>{if(!document.hidden)sync()},15000)
  window.addEventListener('focus',sync);sync()
  return ()=>{dead=true;clearInterval(timer);window.removeEventListener('focus',sync)}
  },[])
+ if(cloud&&location.pathname==="/recover")return <Recover vault={cloud}/>
  return cloud?<Page vault={cloud} lock={cloud.lock} offline={offline}/>:<div className="welcome"><section className="portal"><div className="vista"><Sky theme={season(today())} id="loading"/><div className="intro"><strong><Sparkles/>I ROCK</strong><h1>Daily Ledger</h1></div></div><div className="gate"><h2>{offline?'Could not connect':'Opening shared ledger…'}</h2>{offline&&<button className="primary" onClick={()=>location.reload()}>Reconnect</button>}</div></section></div>
 }
 function Suggest({name,rows,Icon,placeholder}){
@@ -185,6 +238,35 @@ const dx=(Math.random()-.5)*innerWidth*.94
 el.style.top='68vh';el.style.left='50%'
 el.animate([{transform:'translate(0,0) rotate(0) scale(.25)'},{transform:'translate('+dx*.77+'px,-'+(28+Math.random()*48)+'vh) rotate(360deg)',offset:.39,easing:'ease-in'},{transform:'translate('+dx+'px,36vh) rotate(850deg)',opacity:0}],{duration:1100+Math.random()*1000,easing:'cubic-bezier(.18,.55,.48,1)'}).onfinish=()=>el.remove()
 }}
+function EditEntry({entry:e,cancel,submit}){
+ const [kind,type]=useState(e.kind),[date,setDate]=useState(e.date),[value,total]=useState(String(e.amount/100))
+ const [payments,set]=useState(()=>e.payments.map(p=>({...p,value:String(p.amount/100)})))
+ const paid=payments.reduce((a,p)=>a+cents(p.value),0),balance=cents(value)-paid
+ const update=(i,patch)=>set(ps=>ps.map((p,j)=>i===j?{...p,...patch}:p))
+ const purchase=kind==='Purchase'
+ function save(ev){
+ ev.preventDefault()
+ const data=new FormData(ev.currentTarget),get=k=>String(data.get(k)||'').trim()
+ submit({...e,kind,date,name:get('name'),product:get('product'),location:get('location'),litres:kind==='Extra income'||!get('litres')?null:Number(get('litres')),amount:cents(value),closed:e.closed&&balance>0,payments:payments.map(p=>({date:p.date,method:p.method,amount:cents(p.value)}))})
+ }
+ return <form className="edit" onSubmit={save}>
+ <h3>Edit entry</h3>
+ <label>Type<select value={kind} onChange={ev=>type(ev.target.value)}>{['Sale','Purchase','Extra income'].map(k=><option key={k}>{k}</option>)}</select></label>
+ {['name','product','location'].map((key,i)=><label key={key}>{['Name','Product or description','Village'][i]}<input required maxLength={150} name={key} defaultValue={e[key]}/></label>)}
+ <label>Date<input type="date" required max={today()} value={date} onChange={ev=>{const d=ev.target.value;setDate(d);if(purchase)set(payments.map(p=>({...p,date:d})))}}/></label>
+ {kind!=='Extra income'&&<label>Litre<input name="litres" type="number" min=".001" max="1000000" step=".001" defaultValue={e.litres??''}/></label>}
+ <label>Total (₹)<input type="number" required min=".01" step=".01" value={value} onChange={ev=>total(ev.target.value)}/></label>
+ {payments.map((p,i)=><section key={i}>
+ <label>Payment {i+1} (₹)<input type="number" min=".01" step=".01" required value={p.value} onChange={ev=>update(i,{value:ev.target.value})}/></label>
+ <label>Payment date<input type="date" min={date} max={purchase?date:today()} required value={p.date} onChange={ev=>update(i,{date:ev.target.value})}/></label>
+ <Payment method={p.method} setMethod={method=>update(i,{method})}/>
+ <button className="danger" type="button" onClick={()=>set(payments.filter((_,j)=>j!==i))}>Remove payment {i+1}</button></section>)}
+ {balance>0&&<button type="button" onClick={()=>set([...payments,{value:String(balance/100),date:purchase?date:today(),method:'Google Pay'}])}>Add payment</button>}
+ <p role="status">{balance<0?'Payments exceed the total.':purchase&&balance?'Payments must equal the purchase total.':(e.closed&&balance?'Defaulted amount ':'Remaining ')+rupee(balance)}</p>
+ <button className="primary" disabled={balance<0||purchase&&balance!==0}>Save changes</button>
+ <button type="button" onClick={cancel}>Cancel</button></form>
+}
+
 function Page({vault,lock,offline}){
 const rows=vault.items.filter(e=>!e.deleted)
 const [draft,id]=useState(()=>crypto.randomUUID())
@@ -192,14 +274,14 @@ const [now,tick]=useState(today()),[revision,bump]=useState(0)
 useEffect(()=>{const id=setInterval(()=>tick(today()),15000);return ()=>clearInterval(id)},[])
 const [month,setMonth]=useState(today().slice(0,7)),[kind,K]=useState("Sale"),[mode,M]=useState("Paid"),[method,P]=useState("Google Pay"),[tab,T]=useState("All entries"),[q,Q]=useState(""),[selected,S]=useState<Entry|null>(null),[busy,B]=useState(false),ready=!offline,[error,E]=useState(""),[note,N]=useState(""),[payMethod,PM]=useState("Google Pay"),[amount,A]=useState(""),[action,H]=useState("")
 useEffect(()=>{if(note){const t=setTimeout(()=>N(""),2800);return ()=>clearTimeout(t)}},[note])
-async function save(e:Entry,remove=false){
+async function save(e:Entry,remove=false,edit=false){
 B(true);E("")
 try{
-const op=remove?'delete':!e.version?'create':e.closed?'default':selected?.closed?'reopen':'payment'
+const op=edit?'edit':remove?'delete':!e.version?'create':e.closed?'default':selected?.closed?'reopen':'payment'
 await api({entry:e,op});await vault.sync();S(null)
 if(!remove&&!e.closed&&(!e.version||e.payments.length>selected?.payments.length))try{celebrate()}catch{}
-N(remove?"Moved to the recycle bin":e.closed?"Balance defaulted":e.version?"Payment record updated":"Saved! Another little win ❤️");return true
-}catch(err){E(err.message||'Check connection and reload before retrying.');S(null);await vault.sync();return false}finally{B(false)}}
+N(edit?"Changes saved":remove?"Entry removed":e.closed?"Balance defaulted":e.version?"Payment record updated":"Saved! Another little win ❤️");return true
+}catch(err){E(err.message||'Check connection and reload before retrying.');if(!edit)S(null);await vault.sync();return false}finally{B(false)}}
 const purchase=kind==="Purchase",paid=purchase||mode!=="Yet to pay"
 async function create(form:HTMLFormElement){
 const f=new FormData(form),get=(k:string)=>String(f.get(k)||"").trim(),date=get("date"),amount=cents(f.get("amount"))
@@ -217,12 +299,9 @@ const current=rows.filter(inMonth),sales=current.filter(x=>x.kind!=="Purchase"),
 const open=rows.filter(x=>!x.closed&&due(x)>0),pending=open.reduce((v,x)=>v+due(x),0)
 const list=(tab==="Pending"?open:tab==="Purchases"?current.filter(x=>x.kind==="Purchase"):tab==="Defaulted"?rows.filter(x=>x.closed):current).filter(e=>[e.name,e.product,e.location,e.kind,state(e),...e.payments.map(p=>p.method)].join(" ").toLowerCase().includes(q.trim().toLowerCase())).sort((a,b)=>b.date.localeCompare(a.date))
 function shift(n:number){const d=new Date(month+"-01T12:00");d.setMonth(d.getMonth()+n);setMonth(d.getFullYear()+"-"+String(1+d.getMonth()).padStart(2,"0"))}
-async function restore(entry){
-try{B(true);await api({op:'restore',entry});N("Entry restored")}catch{E("Restore failed. Check recent changes.")}finally{B(false);await vault.sync()}
-}
 const e=selected
 const warning=error&&<div role="alert">{error} <button onClick={()=>E("")}>Dismiss</button></div>
-return <><header><nav><strong><b><Sparkles/></b>I ROCK</strong><span><CalendarDays/>{fmt(now)}</span><button onClick={vault.sync}><Archive/>{offline?"Retry":"Sync"}</button><button onClick={lock}><Lock/>Lock</button></nav></header>
+return <><header><nav><strong><b><Sparkles/></b>I ROCK</strong><span><CalendarDays/>{fmt(now)}</span><button title="Check for changes from other devices" onClick={async()=>{const ok=await vault.sync();N(ok?'Up to date with the cloud':ok===false?'Could not sync. Check your connection.':'Checking for changes…')}}><Archive/>{offline?"Retry":"Sync"}</button><button onClick={lock}><Lock/>Lock</button></nav></header>
 <main><section className="top"><div><h1>Daily Ledger</h1><p>{offline?"Offline · Showing last sync":"Shared ledger · "+season(now)[0]}</p></div>{range==="Month"&&<div className="month"><button aria-label="Previous month" onClick={()=>shift(-1)}><ChevronLeft/></button><label><CalendarDays/>{new Date(month+"-01T12:00").toLocaleDateString("en-IN",{month:"long",year:"numeric"})}<input type="month" value={month} onChange={ev=>ev.target.value&&setMonth(ev.target.value)} onClick={ev=>ev.currentTarget.showPicker?.()}/></label><button aria-label="Next month" onClick={()=>shift(1)}><ChevronRight/></button></div>}</section><section className="range"><select aria-label="Date range" value={range} onChange={ev=>{const r=ev.target.value;if(r==='This month'||r==='Last month'){setMonth(dateMonth(now.slice(0,7),r==='Last month'?-1:0));rangeSet('Month')}else rangeSet(r)}}>{['Month','Today','Yesterday','Last 7 days','Last 30 days','This month','Last month','This year','All time','Custom'].map(r=><option key={r}>{r}</option>)}</select>{range==='Custom'?<div className="pair"><label>From<input type="date" value={from} max={to} onChange={e=>e.target.value&&start(e.target.value>to?to:e.target.value)}/></label><label>To<input type="date" min={from} max={now} value={to} onChange={e=>e.target.value&&end(e.target.value<from?from:e.target.value)}/></label></div>:range!=='All time'&&<small>{fmt(bounds[0])}{bounds[1]!==bounds[0]&&' – '+fmt(bounds[1])}</small>}</section>
 
 <div className="stats">{["Total income","Purchases","Pending","Net profit"].map((t,i)=>{const Icon=[Wallet,ShoppingBag,Clock3,TrendingUp][i];return <article key={t}><div><Icon/>{t}</div><strong className={rupee([received,spent,pending,received-spent][i]).length>7?"long":""}>{ready?rupee([received,spent,pending,received-spent][i]):"—"}</strong><small>{["Money received","Money spent",open.length+" unpaid · all months","Income − purchases"][i]}</small><Art i={i}/></article>})}</div>
@@ -240,9 +319,7 @@ return <><header><nav><strong><b><Sparkles/></b>I ROCK</strong><span><CalendarDa
 <div className="tabs">{["All entries","Pending","Purchases","Defaulted"].map(t=><button key={t} aria-pressed={tab===t} onClick={()=>{T(t);Q("")}}>{t}{t==="Pending"&&<em>{open.length}</em>}</button>)}</div>
 {(tab==="Pending"||tab==="Defaulted")&&<p>Showing {tab.toLowerCase()} balances across all months.</p>}
 {!list.length?<div className="empty"><img src="/ledger.svg" alt=""/><h3>{!ready?"Loading entries…":q?"No matching entries":tab==="All entries"?"No entries yet":"No "+tab.toLowerCase()+" entries"}</h3><p>{q?"Try another name, product or location.":tab==="All entries"?"Add a sale, purchase or extra income to get started.":"Entries will appear here automatically."}</p></div>:list.map(x=><button className="row" key={x.id} onClick={()=>{S(x);A((due(x)/100).toString());PM("Google Pay");H("");E("")}}><b>{x.name.slice(0,1).toUpperCase()}</b><div>{x.name}<small>{x.product}{x.litres?" · "+x.litres+" L":""} · {x.kind}</small><small>{fmt(x.date)}{x.location&&" · "+x.location}</small></div><div>{x.kind==="Purchase"?"−":""}{rupee(x.amount)}<small className={due(x)?"orange":"green"}>{state(x)}{due(x)>0&&" · "+rupee(due(x))}</small></div><ChevronRight/></button>)}
-<footer>Sales & extra income logged <strong>{rupee(sum(sales))}</strong></footer></section></div><Insights rows={rows} month={reportMonth} now={now} inMonth={inMonth}/>{<><details className="panel"><summary>Recycle bin ({vault.items.filter(x=>x.deleted).length})</summary>{vault.items.filter(x=>x.deleted).map(x=><p key={x.id}>{x.name} · {fmt(x.date)} · {rupee(x.amount)}<button disabled={busy} onClick={()=>restore(x)}>Restore</button></p>)}</details>
-<details className="panel"><summary>Latest changes</summary>{vault.history.map(x=><p key={x.seq}>{new Date(x.stamp).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} · {x.actor==="admin"?"Jaydip":"Bhupat"} · {x.action} · {x.entry.name} · {rupee(sum(x.entry.payments))} paid</p>)}</details>
-</>}<Extras/><SeasonPanel theme={season(now)}/><FamilyPin/><button className="signout" onClick={lock}>Sign out of this device</button></main>
+<footer>Sales & extra income logged <strong>{rupee(sum(sales))}</strong></footer></section></div><Insights rows={rows} month={reportMonth} now={now} inMonth={inMonth}/><Extras/><SeasonPanel theme={season(now)}/><button className="signout" onClick={lock}>Sign out of this device</button></main>
 {note&&<aside role="status"><Check/>{note}</aside>}
 {e&&<dialog ref={el=>{if(el&&!el.open)el.showModal()}} onCancel={()=>S(null)}><div className="head"><h2>{e.name}</h2><button aria-label="Close" onClick={()=>S(null)}><X/></button></div>
 <p>{e.kind} · {fmt(e.date)} · {e.product}{e.litres?" · "+e.litres+" L":""} {e.location&&" · "+e.location}</p>
@@ -251,13 +328,13 @@ return <><header><nav><strong><b><Sparkles/></b>I ROCK</strong><span><CalendarDa
 {!!due(e)&&<h3 className="orange">{e.closed?"Defaulted":"Remaining"} {rupee(due(e))}</h3>}
 {warning}
 <fieldset disabled={busy}>
-{action?<><p>{action==="Delete"?"Move this entry and its payments to the recycle bin?":"Mark the remaining amount as defaulted? Previous payments will be kept."}</p><div className="choices"><button onClick={()=>H("")}>Cancel</button><button className="danger" onClick={()=>save({...e,closed:action==="Delete"?e.closed:true},action==="Delete")}>Confirm {action.toLowerCase()}</button></div></>:<>
-{e.closed?<button onClick={()=>save({...e,closed:false})}>Reopen balance</button>:!!due(e)&&<form onSubmit={ev=>{ev.preventDefault();const date=String(new FormData(ev.currentTarget).get("received"));save({...e,payments:[...e.payments,{amount:Math.round(Number(amount)*100),method:payMethod,date}]})}}>
+{action==='Edit'?<EditEntry entry={e} cancel={()=>{H('');E('')}} submit={async next=>{if(await save(next,false,true)){T('All entries');Q('');setMonth(next.date.slice(0,7));rangeSet('Month')}}}/>:action?<><p>{action==="Delete"?"Remove this entry and its payments from the ledger?":"Mark the remaining amount as defaulted? Previous payments will be kept."}</p><div className="choices"><button onClick={()=>H("")}>Cancel</button><button className="danger" onClick={()=>save({...e,closed:action==="Delete"?e.closed:true},action==="Delete")}>Confirm {action.toLowerCase()}</button></div></>:<>
+<button className="primary" onClick={()=>H("Edit")}>Edit entry</button>{e.closed?<button onClick={()=>save({...e,closed:false})}>Reopen balance</button>:!!due(e)&&<form onSubmit={ev=>{ev.preventDefault();const date=String(new FormData(ev.currentTarget).get("received"));save({...e,payments:[...e.payments,{amount:Math.round(Number(amount)*100),method:payMethod,date}]})}}>
 <label>Payment amount (₹)<input required type="number" inputMode="decimal" value={amount} onChange={ev=>A(ev.target.value)} min=".01" step=".01" max={due(e)/100}/></label>
 <div className="choices"><button type="button" onClick={()=>A(String(Math.round(due(e)/2)/100))}>Half balance</button><button type="button" onClick={()=>A(String(due(e)/100))}>Full balance</button></div>
 <label>Payment date<input name="received" type="date" required min={e.date} max={today()} defaultValue={today()}/></label><Payment method={payMethod} setMethod={PM}/>
 <button className="primary">{Math.round(Number(amount)*100)===due(e)?"Mark as paid":"Record part payment"}</button><button type="button" onClick={()=>H("Default")}>Mark as defaulted</button></form>}
-{<button className="danger" onClick={()=>H("Delete")}><Trash2/>Move to recycle bin</button>}</>}
+{<button className="danger" onClick={()=>H("Delete")}><Trash2/>Delete entry</button>}</>}
 </fieldset></dialog>}</>}
 import {Component} from 'react'
 class Recovery extends Component {

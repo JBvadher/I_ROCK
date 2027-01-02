@@ -18,11 +18,11 @@ export async function init(db){await db.prepare(schema).run()}
 export async function write(db,role,{op,entry}){
  const admin=role==='admin'||role==='editor'
  if(!admin||op==='import')return 403
- if(!['create','import','delete','restore','payment','default','reopen'].includes(op))return 400
+ if(!['create','recover','delete','restore','edit','payment','default','reopen'].includes(op))return 400
  const e=checked(entry,op!=='create')
  if(!e)return 400
  let next=e,version=1
- if(op!=='import'&&op!=='create'){
+ if(op!=='recover'&&op!=='create'){
   const old=await db.prepare('SELECT data FROM events WHERE id=? ORDER BY version DESC LIMIT 1').bind(e.id).first()
   if(!old)return 409
   const prev=JSON.parse(old.data)
@@ -30,6 +30,7 @@ export async function write(db,role,{op,entry}){
   version=prev.version+1
   next={...prev}
   if(op==='delete'||op==='restore')next.deleted=op==='delete'
+  else if(op==='edit')next=e
   else if(op==='payment'){
    if(prev.closed||e.payments.length!==prev.payments.length+1)return 400
    next.payments=[...prev.payments,e.payments.at(-1)]

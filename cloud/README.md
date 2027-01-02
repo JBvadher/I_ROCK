@@ -1,7 +1,7 @@
 # I ROCK · Family ledger
 The production Worker builds from main, directory /cloud. Use Node 24 and run npm install, npm test, node viewtest.mjs and npm run build. Deploy with Wrangler. Never commit passwords, email addresses, private keys, subscriptions or real customer records.
 
-The shell is public. Ledger and push endpoints require a valid device session issued after PIN verification. Existing PIN rows are retained. Only a signed-in member can initialize the missing family PIN from the dashboard. Empty databases require private provisioning. Sessions last 30 days or until locked. Both members share ledger permissions. Avoid banking PINs.
+The public shell has one shared PIN. The historical admin row is the sole PIN verifier. No public enrollment. Device sessions expire ten minutes after login, regardless of refresh. Only authenticated requests can read or change the ledger. Corrections append versioned events. The separate /recover page reads old browser files locally and adds only unseen IDs after review.
 
 The DB binding holds ledger events, sign-in state and push settings. ARCHIVE is updated from the event log at minute 15 of each hour. Verify both databases after a scheduled run. Time Travel and the additional archive are within the same Cloudflare account. Before recovery pause writes and compare histories. Never mix diverged sequences.
 

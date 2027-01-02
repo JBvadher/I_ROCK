@@ -49,18 +49,20 @@ const request=(body,token='',owner='admin',path='/api/pin')=>session(DB,new Requ
 assert.equal((await request(null,'','editor','/api/ledger')).status,401)
 assert.equal((await request({op:'create',pin:'111'})).status,400)
 assert.equal((await request({op:'create',pin:'0432'})).status,403)
-// Seed an existing family member as on a migrated database.
-const seed=crypto.randomUUID()+crypto.randomUUID()
-const seedHash=Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(seed))).toString('hex')
-await DB.prepare('INSERT INTO devices VALUES(?,?,?)').bind(seedHash,'editor',Date.now()+60000).run()
-assert.equal((await request({op:'create',pin:'0432'},'__Host-rock='+seed)).status,200)
+const salt=crypto.randomUUID(),bytes=new TextEncoder()
+const k=await crypto.subtle.importKey('raw',bytes.encode('0432'),'PBKDF2',false,['deriveBits'])
+const proof=Buffer.from(await crypto.subtle.deriveBits({name:'PBKDF2',salt:bytes.encode(salt),iterations:100000,hash:'SHA-256'},k,256)).toString('hex')
+await DB.prepare('INSERT INTO pins(owner,salt,proof) VALUES(?,?,?)').bind('admin',salt,proof).run()
 const login=await request({op:'unlock',pin:'0432'})
 const cookie=login.headers.get('Set-Cookie').split(';')[0]
 assert.equal(await request(null,cookie,'admin','/api/ledger'),'admin')
 assert.equal(await request(null,cookie,'editor','/api/ledger'),'admin')
-assert.equal((await request({op:'create',pin:'7654'},cookie,'editor')).status,200)
-assert.equal((await request({op:'unlock',pin:'7654'},'','editor')).status,200)
-assert.equal((await request({op:'create',pin:'7654'},cookie,'editor')).status,409)
+assert.equal((await request({op:'create',pin:'7654'},cookie,'editor')).status,403)
+assert(login.headers.get('Set-Cookie').includes('Max-Age=600;'))
+const clock=Date.now
+Date.now=()=>clock()+600001
+assert.equal((await request(null,cookie,'admin','/api/ledger')).status,401)
+Date.now=clock
 assert((await (await request(null,cookie)).json()).ok)
 await request({op:'lock'},cookie)
 assert.equal((await request(null,cookie,'admin','/api/ledger')).status,401)
@@ -71,3 +73,15 @@ const fresh={...e,id:crypto.randomUUID(),litres:2.25,version:0}
 await push('create',200,'editor',fresh)
 assert.equal((await list(DB,'admin',0)).events.at(-1).entry.litres,2.25)
 console.log('PIN, cookie, lock, retry and litre tests passed')
+
+const edit={...fresh,version:1,location:'Updated',amount:13000}
+await push('edit',200,'admin',edit)
+await push('edit',409,'admin',edit)
+await push('edit',400,'admin',{...edit,version:2,amount:1})
+const latest=(await list(DB,'admin',0)).events.at(-1).entry
+assert.equal(latest.location,'Updated')
+assert.deepEqual(latest.payments,fresh.payments)
+console.log('Session expiry, edit, conflict and payment tests passed')
+const legacy={...fresh,id:crypto.randomUUID(),closed:true,amount:12000,location:''}
+await push('recover',200,'admin',legacy)
+await push('recover',409,'admin',legacy)
