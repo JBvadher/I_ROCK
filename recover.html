@@ -1,0 +1,14 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>I ROCK · Find older entries</title><style>body{font:18px/1.55 system-ui;color:#33244d;background:#f5f3ff;margin:10vh auto;padding:24px;max-width:520px}button,a{display:block;background:#512594;color:white;padding:14px 20px;margin:12px 0;font:inherit;border:0;border-radius:16px;cursor:pointer}</style><h1>Find older entries</h1><p id="status">Checking this browser…</p><main></main><a href="https://i-rock-ledger.jaydipvadher111.workers.dev/recover">Recover from a saved file</a><script>
+const originURL='https://i-rock-ledger.jaydipvadher111.workers.dev', statusText=document.querySelector('p')
+let target,source
+window.addEventListener('message',ev=>{
+ if(target&&ev.source===target&&ev.origin===originURL&&ev.data==='ledger-ready'&&source)target.postMessage({legacy:source},originURL)
+})
+try{
+ const options=[['i-rock.ledger.v2','I ROCK'],['daily-ledger-v1','Daily Ledger']].filter(([k])=>localStorage.getItem(k))
+ statusText.textContent=options.length?'Found saved data. Open the shared ledger to preview it before adding any records. The original stays here.':'No older ledger found in this browser. Try the phone and browser used to make the entries.'
+ for(const [key,name] of options){
+ const button=document.createElement('button');button.textContent='Review '+name+' data';button.onclick=()=>{source=localStorage.getItem(key);target=window.open(originURL+'/recover','_blank');if(!target)statusText.textContent='Please allow this page to open the ledger, then try again.'};document.querySelector('main').append(button)
+ }
+}catch{statusText.textContent='Browser storage unavailable. Open this page in the original browser.'}
+</script></html>
