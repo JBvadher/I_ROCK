@@ -13,31 +13,41 @@ export async function tables(db){
  'CREATE TABLE IF NOT EXISTS settings (id TEXT PRIMARY KEY, value TEXT)'
  ])await db.prepare(sql).run()
 }
-export async function session(db,owner,req){
+export async function session(db,req){
  const token=req.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-rock=([0-9a-f-]{72})(?:;|$)/)?.[1]
  const id=token?await hash(token):'-'
  const now=Date.now()
- const ok=!!(token&&await db.prepare('SELECT id FROM devices WHERE id=? AND owner=? AND expiry>?').bind(id,owner,now).first())
+ const active=token?(await db.prepare('SELECT owner FROM devices WHERE id=? AND expiry>?').bind(id,now).first())?.owner:null
+ const valid=x=>x==='admin'||x==='editor'
+ const ok=valid(active)
  const send=(data,status=200,cookie='')=>Response.json(data,{status,headers:{'Cache-Control':'no-store',...(cookie?{'Set-Cookie':'__Host-rock='+cookie+'; Secure; HttpOnly; Path=/; SameSite=Lax'}:{})}})
  const path=new URL(req.url).pathname
- if(path!='/api/pin')return ok?null:send({locked:true},401)
- const user=await db.prepare('SELECT * FROM pins WHERE owner=?').bind(owner).first()
- if(req.method==='GET')return send({ok,setup:!user})
- const {pin,op}=await req.json()
+ if(path!='/api/pin')return ok?active:send({locked:true},401)
+ if(req.method==='GET'){
+ if(!ok)return send({ok:false})
+ const other=active==='admin'?'editor':'admin'
+ const exists=await db.prepare('SELECT owner FROM pins WHERE owner=?').bind(other).first()
+ return send({ok:true,owner:active,missing:exists?null:other})
+ }
+ const {pin,op,owner}=await req.json()
  if(op==='lock'){
  await db.prepare('DELETE FROM devices WHERE id=?').bind(id).run()
  return send({ok:false},200,'; Max-Age=0')
  }
  if(typeof pin!=='string'||!/^\d{4}$/.test(pin))return send({error:'Enter four digits.'},400)
+ if(!valid(owner))return send({error:'Choose your name.'},400)
+ const user=await db.prepare('SELECT * FROM pins WHERE owner=?').bind(owner).first()
  if(!user){
+ if(!ok||owner===active)return send({error:'Set this PIN from the signed-in family ledger first.'},403)
  if(op!=='create')return send({error:'Refresh to set your PIN.'},400)
  const salt=crypto.randomUUID()
  const created=await db.prepare('INSERT OR IGNORE INTO pins(owner,salt,proof) VALUES(?,?,?)').bind(owner,salt,await code(pin,salt)).run()
  if(!created.meta.changes)return send({error:'PIN already set. Refresh to unlock.'},409)
+ return send({created:true})
  }else{
  if(op!=='unlock')return send({error:'PIN already set. Refresh to unlock.'},409)
- const attempt=await db.prepare('UPDATE pins SET tries=CASE WHEN reset<=? THEN 1 ELSE tries+1 END, reset=CASE WHEN reset<=? THEN ? ELSE reset END WHERE owner=? AND (tries<5 OR reset<=?)').bind(now,now,now+300000,owner,now).run()
- if(!attempt.meta.changes)return send({error:'Please wait five minutes before trying again.'},429)
+ const attempt=await db.prepare('UPDATE pins SET tries=CASE WHEN reset<=? THEN 1 ELSE tries+1 END, reset=CASE WHEN reset<=? THEN ? ELSE reset END WHERE owner=? AND (tries<5 OR reset<=?)').bind(now,now,now+1800000,owner,now).run()
+ if(!attempt.meta.changes)return send({error:'Please wait 30 minutes before trying again.'},429)
  if(await code(pin,user.salt)!==user.proof)return send({error:'That PIN didn’t match. Try again.'},403)
  await db.prepare('UPDATE pins SET tries=0,reset=0 WHERE owner=?').bind(owner).run()
  }

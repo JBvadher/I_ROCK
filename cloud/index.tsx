@@ -73,14 +73,29 @@ function Extras(){
  }
  return <section className="extras">{!hide&&<button onClick={async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null}else tell('Android Chrome: open ⋮ and choose Add to Home screen or Install app. On iPhone use Share, then Add to Home Screen.')}}><Phone/>Install app</button>}<button disabled={busy} onClick={toggle} aria-pressed={on}><Bell/>{busy?'Updating…':on?'10 PM notes on':'Enable 10 PM notes'}</button>{note&&<p role="status" onClick={()=>tell('')}>{note}</p>}</section>
 }
+function lastSeen(){try{return Number(localStorage.rockLast||0)}catch{return 0}}
+const person=id=>id==='admin'?'Jaydip':'Bhupat'
+function FamilyPin(){
+ const [missing,set]=useState(null),[msg,tell]=useState('')
+ useEffect(()=>{call('pin').then(r=>set(r.missing)).catch(()=>{})},[])
+ if(!missing)return msg?<p role="status">{msg}</p>:null
+ async function save(e){
+ e.preventDefault()
+ const f=new FormData(e.currentTarget),pin=f.get('pin')
+ if(pin!==f.get('confirm'))return tell('The two PINs need to match.')
+ try{await call('pin',{op:'create',owner:missing,pin});tell(person(missing)+' can now open the ledger with this PIN.');set(null)}catch(err){tell(err.message)}
+ }
+ return <details className="panel"><summary>Set up {person(missing)}’s PIN</summary><form className="gate" onSubmit={save}><p>Use this PIN on any device to open the same ledger.</p>{['pin','confirm'].map((name,i)=><label key={name}>{i?'Confirm PIN':'New 4-digit PIN'}<input name={name} required type="password" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} autoComplete="new-password"/></label>)}<button className="primary">Save PIN</button><p role="status">{msg}</p></form></details>
+}
 function Welcome({children}){
  const [day,setDay]=useState(today()),[state,change]=useState('loading'),[busy,wait]=useState(false),[error,fail]=useState(''),[message,say]=useState(''),[reveal,show]=useState(false)
+ const [owner,choose]=useState(()=>{try{return localStorage.rockOwner==='admin'?'admin':'editor'}catch{return 'editor'}})
  const theme=season(day)
  useEffect(()=>{const t=setInterval(()=>setDay(today()),30000);return ()=>clearInterval(t)},[])
  useEffect(()=>{for(let [i,k] of ['base','mid','light'].entries())document.body.style.setProperty('--'+k,'#'+theme[i+1])
  document.querySelector('meta[name=theme-color]')?.setAttribute('content','#'+theme[1])},[day])
  useEffect(()=>{
- call('pin').then(r=>{change(r.ok?'open':r.setup?'create':'unlock');if(r.ok&&Date.now()-Number(localStorage.rockLast||0)>86400000){say(hello());setTimeout(()=>say(''),10000)}}).catch(()=>change('retry'))
+ call('pin').then(r=>{change(r.ok?'open':'unlock');if(r.ok)try{localStorage.rockOwner=r.owner}catch{};if(r.ok&&Date.now()-lastSeen()>86400000){say(hello());setTimeout(()=>say(''),10000)}}).catch(()=>change('retry'))
  function ripple(evt){
  const btn=evt.target.closest('button')
  if(!btn||matchMedia('(prefers-reduced-motion:reduce)').matches)return
@@ -91,15 +106,15 @@ function Welcome({children}){
  async function submit(e){
  e.preventDefault();if(busy)return
  const f=new FormData(e.currentTarget),pin=String(f.get('pin'))
- if(state==='create'&&pin!==f.get('again')){fail('The two PINs need to match.');return}
+
  wait(true)
- try{await call('pin',{op:state,pin});say(hello());change('open');show(true);setTimeout(()=>show(false),1550);setTimeout(()=>say(''),9000)}
+ try{await call('pin',{op:'unlock',pin,owner});try{localStorage.rockOwner=owner}catch{};say(hello());change('open');show(true);setTimeout(()=>show(false),1550);setTimeout(()=>say(''),9000)}
  catch(err){fail(err.message)}finally{wait(false)}
  }
  if(state==='open')return <>{children}{message&&<button className="happy" onClick={()=>say('')}><Heart/>{message} <X/></button>}{reveal&&<div className="unfold"><Sky theme={theme} id="reveal"/><strong>{theme[0]}</strong></div>}</>
- const field=(name,label)=><label>{label}<input type="password" inputMode="numeric" autoComplete={state==='create'?'new-password':'current-password'} required name={name} maxLength={4} pattern="[0-9]{4}" placeholder="• • • •" onInput={e=>e.currentTarget.value=e.currentTarget.value.replace(/\D/g,'')}/></label>
- return <div className="welcome"><section className="portal"><div className="vista"><Sky theme={theme} id="cover"/><div className="intro"><strong><Sparkles/> I ROCK</strong><h1>{theme[0]}</h1><p>{theme[5]}</p></div></div><form className="gate" onSubmit={submit}><b><Heart/></b><h2>{state==='create'?'Choose your PIN':state==='unlock'?'Welcome back':state==='retry'?'Let’s reconnect':'Opening your ledger…'}</h2>
- {state==='retry'?<button className="primary" type="button" onClick={()=>location.reload()}>Try again</button>:state!=='loading'&&<><p>{state==='create'?'Pick four digits for your login. You both share the same ledger.':theme[6]}</p>{field('pin','4-digit PIN')}{state==='create'&&field('again','Confirm PIN')}{error&&<p className="danger">{error}</p>}<button className="primary" disabled={busy}><Sparkles/>{busy?'One moment…':state==='create'?'Save PIN & open':'Open ledger'}</button></>}
+ const field=(name,label)=><label>{label}<input type="password" inputMode="numeric" autoComplete="current-password" required name={name} maxLength={4} pattern="[0-9]{4}" placeholder="• • • •" onInput={e=>e.currentTarget.value=e.currentTarget.value.replace(/\D/g,'')}/></label>
+ return <div className="welcome"><section className="portal"><div className="vista"><Sky theme={theme} id="cover"/><div className="intro"><strong><Sparkles/> I ROCK</strong><h1>{theme[0]}</h1><p>{theme[5]}</p></div></div><form className="gate" onSubmit={submit}><b><Heart/></b><h2>{state==='unlock'?'Welcome back':state==='retry'?'Let’s reconnect':'Opening your ledger…'}</h2>
+ {state==='retry'?<button className="primary" type="button" onClick={()=>location.reload()}>Try again</button>:state!=='loading'&&<><p>{theme[6]}</p><div className="profiles">{['editor','admin'].map(id=><button key={id} type="button" disabled={busy} aria-pressed={owner===id} onClick={()=>{choose(id);fail('')}}>{person(id)}</button>)}</div><div key={owner}>{field('pin','4-digit PIN')}</div>{error&&<p className="danger">{error}</p>}<button className="primary" disabled={busy}><Sparkles/>{busy?'One moment…':'Open ledger'}</button></>}
  <small>❤️ from JAYDIP</small></form></section></div>
 }
 async function api(payload?,cursor=0){
@@ -111,7 +126,7 @@ function Gate(){
  const [cloud,set]=useState(null),[offline,fail]=useState(false)
  useEffect(()=>{
  let dead=false,running=false,seq=0,items=new Map(),history=[],last=Date.now()
- async function lock(){try{await call('pin',{op:'lock'});location.reload()}catch{location.replace('/cdn-cgi/access/logout')}}
+ async function lock(){try{await call('pin',{op:'lock'});location.reload()}catch{alert('Could not lock. Please reconnect and try again.')}}
 async function sync(){
  if(dead||running)return
  
@@ -133,7 +148,7 @@ async function sync(){
  window.addEventListener('focus',sync);sync()
  return ()=>{dead=true;clearInterval(timer);window.removeEventListener('focus',sync)}
  },[])
- return cloud?<Page vault={cloud} lock={cloud.lock} offline={offline}/>:<div className="welcome"><section className="portal"><div className="vista"><Scene/><div className="intro"><strong><Sparkles/>I ROCK</strong><h1>Daily Ledger</h1></div></div><div className="gate"><h2>{offline?'Could not connect':'Opening shared ledger…'}</h2>{offline&&<button className="primary" onClick={()=>location.reload()}>Reconnect</button>}</div></section></div>
+ return cloud?<Page vault={cloud} lock={cloud.lock} offline={offline}/>:<div className="welcome"><section className="portal"><div className="vista"><Sky theme={season(today())} id="loading"/><div className="intro"><strong><Sparkles/>I ROCK</strong><h1>Daily Ledger</h1></div></div><div className="gate"><h2>{offline?'Could not connect':'Opening shared ledger…'}</h2>{offline&&<button className="primary" onClick={()=>location.reload()}>Reconnect</button>}</div></section></div>
 }
 function Suggest({name,rows,Icon,placeholder}){
 const [query,set]=useState(''),[open,toggle]=useState(false),[idx,highlight]=useState(-1)
@@ -227,7 +242,7 @@ return <><header><nav><strong><b><Sparkles/></b>I ROCK</strong><span><CalendarDa
 {!list.length?<div className="empty"><img src="/ledger.svg" alt=""/><h3>{!ready?"Loading entries…":q?"No matching entries":tab==="All entries"?"No entries yet":"No "+tab.toLowerCase()+" entries"}</h3><p>{q?"Try another name, product or location.":tab==="All entries"?"Add a sale, purchase or extra income to get started.":"Entries will appear here automatically."}</p></div>:list.map(x=><button className="row" key={x.id} onClick={()=>{S(x);A((due(x)/100).toString());PM("Google Pay");H("");E("")}}><b>{x.name.slice(0,1).toUpperCase()}</b><div>{x.name}<small>{x.product}{x.litres?" · "+x.litres+" L":""} · {x.kind}</small><small>{fmt(x.date)}{x.location&&" · "+x.location}</small></div><div>{x.kind==="Purchase"?"−":""}{rupee(x.amount)}<small className={due(x)?"orange":"green"}>{state(x)}{due(x)>0&&" · "+rupee(due(x))}</small></div><ChevronRight/></button>)}
 <footer>Sales & extra income logged <strong>{rupee(sum(sales))}</strong></footer></section></div><Insights rows={rows} month={reportMonth} now={now} inMonth={inMonth}/>{<><details className="panel"><summary>Recycle bin ({vault.items.filter(x=>x.deleted).length})</summary>{vault.items.filter(x=>x.deleted).map(x=><p key={x.id}>{x.name} · {fmt(x.date)} · {rupee(x.amount)}<button disabled={busy} onClick={()=>restore(x)}>Restore</button></p>)}</details>
 <details className="panel"><summary>Latest changes</summary>{vault.history.map(x=><p key={x.seq}>{new Date(x.stamp).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} · {x.actor==="admin"?"Jaydip":"Bhupat"} · {x.action} · {x.entry.name} · {rupee(sum(x.entry.payments))} paid</p>)}</details>
-</>}<Extras/><SeasonPanel theme={season(now)}/><button className="signout" onClick={async()=>{try{await call('pin',{op:'lock'})}finally{location.replace('/cdn-cgi/access/logout')}}}>Sign out of this device</button></main>
+</>}<Extras/><SeasonPanel theme={season(now)}/><FamilyPin/><button className="signout" onClick={lock}>Sign out of this device</button></main>
 {note&&<aside role="status"><Check/>{note}</aside>}
 {e&&<dialog ref={el=>{if(el&&!el.open)el.showModal()}} onCancel={()=>S(null)}><div className="head"><h2>{e.name}</h2><button aria-label="Close" onClick={()=>S(null)}><X/></button></div>
 <p>{e.kind} · {fmt(e.date)} · {e.product}{e.litres?" · "+e.litres+" L":""} {e.location&&" · "+e.location}</p>
@@ -244,5 +259,11 @@ return <><header><nav><strong><b><Sparkles/></b>I ROCK</strong><span><CalendarDa
 <button className="primary">{Math.round(Number(amount)*100)===due(e)?"Mark as paid":"Record part payment"}</button><button type="button" onClick={()=>H("Default")}>Mark as defaulted</button></form>}
 {<button className="danger" onClick={()=>H("Delete")}><Trash2/>Move to recycle bin</button>}</>}
 </fieldset></dialog>}</>}
+import {Component} from 'react'
+class Recovery extends Component {
+ state={failed:false}
+ static getDerivedStateFromError(){return {failed:true}}
+ render(){return this.state.failed?<main><h2>Let’s reopen your ledger</h2><button className="primary" onClick={()=>location.reload()}>Try again</button></main>:this.props.children}
+}
 import {createRoot} from "react-dom/client"
-createRoot(document.getElementById("root")!).render(<Welcome><Gate/></Welcome>)
+createRoot(document.getElementById("root")!).render(<Recovery><Welcome><Gate/></Welcome></Recovery>)
