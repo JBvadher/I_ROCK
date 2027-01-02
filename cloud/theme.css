@@ -49,7 +49,7 @@ dialog:has(.edit){max-height:90svh;overflow:auto;overscroll-behavior:contain}.ed
 .halo:before,.halo:after{content:"";position:absolute;inset:-17%;border-radius:50%;border:1px solid #dcb6ff4a;border-top-color:#81f8ff;border-left-color:transparent;animation:orbitBrand 3.8s linear infinite}
 .halo:after{inset:-27%;border-top-color:#ffd696;border-right-color:transparent;animation-duration:5s;animation-direction:reverse}
 @keyframes orbitBrand{to{transform:rotate(360deg)}}
-@keyframes liftGem{from{opacity:.1;transform:translateY(12px) scale(.8) rotate(-7deg)}}
+@keyframes liftGem{from{opacity:.8;transform:translateY(12px) scale(.8) rotate(-7deg)}}
 .launch strong{color:#fff;letter-spacing:.22em;font-size:27px;padding-left:.22em}
 .launch p{font-size:18px;color:#f6efff;margin:12px 0 7px}
 .launch small{color:#ffdb96;font-size:15px}
@@ -87,7 +87,7 @@ aside[role=status] svg{background:#b8ffdc;stroke:#075c43;border-radius:50%;width
 @media(max-width:960px){.graphs{grid-template-columns:1fr}.graphs .split{flex-direction:row;justify-content:center;margin:16px 0}.graphs .split>div:last-child{width:auto}.graphs .ring{width:38%;padding:14px}}
 @media(max-width:760px){
  body{background-attachment:scroll}body:before,body:after{animation:none}
- .welcome{display:flex;align-items:center;justify-content:center;min-height:100svh;padding:14px 4%}.portal{width:100%;flex:none}.vista{height:auto;min-height:205px}.intro{max-width:72%;padding:21px 5%}.intro h1{margin:15px 0 5px;font-size:27px}.intro p{font-size:15px;line-height:1.35}.vista .sky{mask-image:linear-gradient(to right,#0001,#0005 44%,#000 90%)}.gate h2{font-size:24px;line-height:1.2}.gate{padding:20px 6%}.gate small{margin-top:18px}
+ .welcome{display:flex;align-items:center;justify-content:center;min-height:100svh;padding:14px 4%}.portal{width:100%;flex:none}.vista{height:auto;min-height:205px}.intro{max-width:72%;padding:21px 5%;text-shadow:0 1px 6px #311550cc}.vista:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#25164966,transparent 85%)}.intro{z-index:1}.intro h1{margin:15px 0 5px;font-size:27px}.intro p{font-size:15px;line-height:1.35}.vista .sky{mask-image:linear-gradient(to right,#0001,#0005 44%,#000 90%)}.gate h2{font-size:24px;line-height:1.2}.gate{padding:20px 6%}.gate small{margin-top:18px}
  .summaryTile{padding:16px 12px}.moneyGrid{gap:6px;margin-top:13px}.moneyGrid small{font-size:13px;gap:4px}.moneyGrid i{width:7px;height:7px}.moneyGrid strong{font-size:17px}.plot button{font-size:13px}.sticks{height:88px}.totalsHead h2{font-size:19px}.graphs .split{gap:12px}.graphs .split>div:last-child{display:block}.split strong{margin:4px 0 12px;justify-content:start}.split p{font-size:14px}.graphs .ring{width:44%;max-width:160px}
  .happy{font-size:17px;gap:10px;padding:15px 9px 15px 15px}.happy>svg{display:none}
 }

@@ -241,8 +241,9 @@ return <button key={d} aria-label={fmt(d)+' '+rupee(n)} aria-pressed={day===d} s
 <div className="months">{Array.from({length:count},(_,m)=><div key={m}><strong>{new Date(year,m,1).toLocaleDateString('en-IN',{month:'long'})}</strong><div className="days">{'MTWTFSS'.split('').map((d,i)=><small key={i}>{d}</small>)}{Array.from({length:new Date(year,m+1,0).getDate()},(_,d)=>{
 const date=year+'-'+String(m+1).padStart(2,'0')+'-'+String(d+1).padStart(2,'0'),v=daily.get(date)||0
 return <button key={d} style={{gridColumnStart:d?undefined:1+(new Date(year,m,1).getDay()+6)%7,background:v?['#dfd4fc','#b59af1','#8559dc','#5126a4'][Math.ceil(4*v/high)-1]:date>now?'#faf9fc':'#edeaf5',color:v>high/2?'white':'#514963'}} title={fmt(date)+' · '+rupee(v)} aria-label={fmt(date)+' '+rupee(v)} aria-pressed={date===day} onClick={()=>pick(date)}>{d+1}</button>})}</div></div>)}</div></div></section>}
+const brandSource=typeof document==='undefined'?'/icon512.png?v=3':document.getElementById('launchIcon')?.getAttribute('src')||'/icon512.png?v=3'
 function Brand(){
- return <i className="brandGem" aria-hidden="true"><img src="/icon512.png?v=3" alt="" decoding="sync"/></i>
+ return <i className="brandGem" aria-hidden="true"><img src={brandSource} alt="" decoding="sync"/></i>
 }
 function Launch({label,theme}){
  return <div className="launch" role="status"><div className="halo"><Brand/></div><strong>I ROCK</strong><p>{label}</p>{theme&&<small>{theme[0]}</small>}</div>
