@@ -105,3 +105,17 @@ assert.equal(first.entry.id,fresh.id)
 assert.equal(await write(family,await session(family,phone),{op:'edit',entry:edit}),200)
 assert.equal((await list(family,reader,first.seq)).events[0].entry.location,'Updated')
 console.log('Two signed-in devices see the same new and edited entry')
+const mobileKey=crypto.randomUUID()
+const mobileLogin=await session(family,new Request('https://example.com/api/pin',{method:'POST',headers:{'X-Ledger-Page':mobileKey},body:JSON.stringify({op:'unlock',pin:'0432'})}))
+const mobileCookie=mobileLogin.headers.get('Set-Cookie').split(';')[0]
+const mobileRead=key=>session(family,new Request('https://example.com/api/ledger',{headers:{Cookie:mobileCookie,'X-Ledger-Page':key}}))
+assert.equal(await mobileRead(mobileKey),'admin')
+assert.equal((await mobileRead(crypto.randomUUID())).status,401)
+assert.equal((await mobileRead('')).status,401)
+assert.equal(await session(family,laptop),'admin')
+for(const [product,unit,expected] of [['A to Z','L','KG'],['Involon','KG','L'],['NetLiv','KG','L'],['New item','KG','KG']]){
+ const item={...fresh,id:crypto.randomUUID(),product,unit}
+ assert.equal(await write(family,'admin',{op:'create',entry:item}),200)
+ assert.equal((await list(family,reader,0)).events.at(-1).entry.unit,expected)
+}
+console.log('Locked reopened mobile sessions, independent laptop, KG and L persistence passed')

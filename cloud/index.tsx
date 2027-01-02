@@ -37,8 +37,12 @@ function hello(){
 let installPrompt
 window.addEventListener('beforeinstallprompt',ev=>{ev.preventDefault();installPrompt=ev;window.dispatchEvent(new Event('appready'))})
 const registration='serviceWorker'in navigator?navigator.serviceWorker.register('/sw.js').then(()=>navigator.serviceWorker.ready).catch(()=>null):Promise.resolve(null)
+import {flushSync} from 'react-dom'
+const phoneSession=matchMedia('(pointer: coarse)').matches||/Android|iPhone|iPod|iPad|Mobile/i.test(navigator.userAgent)||navigator.maxTouchPoints>1
+let pageKey=phoneSession?crypto.randomUUID():''
+function pageHeaders(){return pageKey?{'X-Ledger-Page':pageKey}:{}}
 async function call(path,body?){
- const r=await fetch('/api/'+path,{cache:'no-store',redirect:'error',...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})})
+ const r=await fetch('/api/'+path,{headers:pageHeaders(),cache:'no-store',redirect:'error',...(body?{method:'POST',headers:{...pageHeaders(),'Content-Type':'application/json'},body:JSON.stringify(body)}:{})})
  const data=await r.json()
  if(!r.ok)throw Error(data.error||'Please reconnect and try again.')
  return data
@@ -97,26 +101,39 @@ function Welcome(){
  useEffect(()=>{for(let [i,k] of ['base','mid','light'].entries())document.body.style.setProperty('--'+k,'#'+theme[i+1])
  document.querySelector('meta[name=theme-color]')?.setAttribute('content','#'+theme[1])},[day])
  useEffect(()=>{
- const started=Date.now()
+ const started=Date.now(),initialKey=pageKey
+ function hide(){
+ if(!phoneSession)return
+ const previous=pageKey
+ pageKey=crypto.randomUUID()
+ flushSync(()=>{change('unlock');expire(0);say('');fail('');show(false);wait(false)})
+ document.querySelector('form.gate')?.reset()
+ fetch('/api/pin',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json','X-Ledger-Page':previous,'X-Background':'1'},body:JSON.stringify({op:'lock'})}).catch(()=>{})
+ }
+ function visibility(){if(document.hidden)hide()}
+ document.addEventListener('visibilitychange',visibility)
+ window.addEventListener('pagehide',hide)
  Promise.all([call('pin'),new Promise(resolve=>setTimeout(resolve,matchMedia('(prefers-reduced-motion: reduce)').matches?0:1150))]).then(([r])=>{
+ if(initialKey!==pageKey)return
  const valid=r.ok&&started+r.remaining>Date.now()
  change(valid?'open':'unlock')
  if(valid){expire(started+r.remaining);if(Date.now()-lastSeen()>86400000)say(hello())}
- }).catch(()=>change('retry'))
+ }).catch(()=>{if(initialKey===pageKey)change('retry')})
  function ripple(evt){
  const btn=evt.target.closest('button')
  if(!btn||matchMedia('(prefers-reduced-motion:reduce)').matches)return
  const p=document.createElement('i');p.className='pulse';p.style.cssText='left:'+evt.clientX+'px;top:'+evt.clientY+'px';(btn.closest('dialog')||document.body).append(p);setTimeout(()=>p.remove(),640)
  }
- document.addEventListener('pointerdown',ripple);return ()=>document.removeEventListener('pointerdown',ripple)
+ document.addEventListener('pointerdown',ripple);return ()=>{document.removeEventListener('pointerdown',ripple);document.removeEventListener('visibilitychange',visibility);window.removeEventListener('pagehide',hide)}
  },[])
  async function submit(e){
  e.preventDefault();if(busy)return
  const f=new FormData(e.currentTarget),pin=String(f.get('pin'));document.activeElement?.blur()
 
  wait(true)
- try{const start=Date.now(),r=await call('pin',{op:'unlock',pin});expire(start+r.remaining);say(hello());change('open');show(!matchMedia('(prefers-reduced-motion: reduce)').matches)}
- catch(err){fail(err.message)}finally{wait(false)}
+ const loginKey=pageKey
+ try{const start=Date.now(),r=await call('pin',{op:'unlock',pin});if(loginKey!==pageKey)return;expire(start+r.remaining);say(hello());change('open');show(!matchMedia('(prefers-reduced-motion: reduce)').matches)}
+ catch(err){if(loginKey===pageKey)fail(err.message)}finally{if(loginKey===pageKey)wait(false)}
  }
  if(state==='loading')return <Launch label="Opening your ledger…" theme={null}/>
  if(state==='open')return <Gate message={message} close={()=>say('')} reveal={reveal} theme={theme}/>
@@ -126,8 +143,9 @@ function Welcome(){
  <small>❤️ from JAYDIP</small></form></section></div>
 }
 async function api(payload?,cursor=0){
- const r=await fetch('/api/ledger?after='+cursor,{redirect:'error',cache:'no-store',...(payload?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}:{})})
- if(r.status===401)location.reload();if(!r.ok)throw Error(r.status===409?'This record has changed. Refresh before retrying.':r.status===400?'Check the entry details and dates.':'Check connection and sign-in. Verify the entry before retrying.')
+ const requestKey=pageKey
+ const r=await fetch('/api/ledger?after='+cursor,{headers:pageHeaders(),redirect:'error',cache:'no-store',...(payload?{method:'POST',headers:{...pageHeaders(),'Content-Type':'application/json'},body:JSON.stringify(payload)}:{})})
+ if(r.status===401&&requestKey===pageKey)location.reload();if(!r.ok)throw Error(r.status===409?'This record has changed. Refresh before retrying.':r.status===400?'Check the entry details and dates.':'Check connection and sign-in. Verify the entry before retrying.')
  return r.json()
 }
 const enc=new TextEncoder(),random=n=>crypto.getRandomValues(new Uint8Array(n))
@@ -231,7 +249,7 @@ const high=Math.max(1,...[...daily].filter(([k])=>k.startsWith(String(year))).ma
 const rolling=Array.from({length:30},(_,i)=>offset(now,i-29)),max=Math.max(1,...rolling.map(d=>daily.get(d)||0))
 const monthly=Array.from({length:6},(_,i)=>{
  const key=dateMonth(month,i-5),a=sum(income.filter(p=>p.date.startsWith(key))),b=sum(cost.filter(p=>p.date.startsWith(key)))
- return [key,a,a-b,b]
+ return [key,a,b]
 }).reverse()
 const ceiling=Math.max(1,...monthly.flatMap(r=>r.slice(1).map(Math.abs))),paid=income.filter(inMonth),g=sum(paid.filter(p=>p.method==='Google Pay')),cash=sum(paid)-g
 return <section className="insights"><div className="graphs"><Months key={month} monthly={monthly} ceiling={ceiling}/><div className="panel splitPanel"><h2><Wallet/>Payment split</h2><div className="split"><div className="ring" style={{background:cash+g?'conic-gradient(#6743cc '+100*g/(g+cash)+'%,#ff966e 0)':'#efecf7'}}><b>{rupee(g+cash)}</b></div><div><p><i/>Google Pay</p><strong>{rupee(g)}</strong><p><i className="pink"/>Cash</p><strong>{rupee(cash)}</strong></div></div></div></div>
@@ -265,9 +283,9 @@ function GreetingNote({message,close}){
 function Months({monthly,ceiling}){
  const [choice,select]=useState('')
  const data=[...monthly].reverse(), selected=data.find(r=>r[0]===choice)||monthly[0]
- const labels=['Received','Profit','Spent']
+ const labels=['Received','Spent']
  const monthName=(k,short=false)=>new Date(k+'-01T12:00').toLocaleDateString('en-IN',{month:short?'short':'long',year:short?'2-digit':'numeric'})
- const floor=Math.min(0,...data.map(r=>r[2])),span=ceiling-floor,zero=-floor*100/span
+ const span=ceiling,zero=0
  return <section className="panel totals"><div className="totalsHead"><h2><ChartColumn/>Monthly totals</h2><small>6 months</small></div>
  <div className="summaryTile" aria-live="polite"><div>{monthName(selected[0])}</div>
  <div className="moneyGrid" key={selected[0]}>{labels.map((label,i)=><div key={label}><small><i/>{label}</small><strong className={selected[i+1]<0?'loss':''}>{rupee(selected[i+1])}</strong></div>)}</div></div>
@@ -299,7 +317,32 @@ function celebrate(){
  }
  setTimeout(()=>layer.remove(),6700)
 }
-function EditEntry({entry:e,cancel,submit}){
+const staples=['A to Z','NetLiv','Involon']
+const standard=(name:string)=>staples.find(p=>p.toLowerCase()===name.trim().replace(/\s+/g,' ').toLowerCase())
+function unitOf(name,unit){
+ const known=standard(name)
+ return known?known==='A to Z'?'KG':'L':unit==='KG'?'KG':'L'
+}
+function ProductFields({rows,entry}){
+ const products=[...new Set(staples.concat([...(entry?[entry]:[]),...rows].filter(x=>x.kind!=='Extra income').map(x=>standard(x.product)||x.product)))]
+ const [choice,choose]=useState(entry&&entry.kind!=='Extra income'?standard(entry.product)||entry.product:'')
+ const [custom,writeName]=useState(''),[unit,select]=useState(unitOf(entry?.product||'',entry?.unit))
+ const product=choice==='__add__'?custom:choice,known=standard(product)
+ const measure=unitOf(product,unit)
+ return <>
+ <label>Product<select required className="productSelect" value={choice} onChange={ev=>{
+ const p=ev.target.value;choose(p);select(unitOf(p,rows.find(r=>r.product===p)?.unit))
+ }}><option value="" disabled>Select a product</option>{products.map(p=><option key={p} value={p}>{p}</option>)}<option value="__add__">+ New product</option></select></label>
+ {choice==='__add__'&&<label>New product name<input required maxLength={150} value={custom} onChange={ev=>writeName(ev.target.value)}/></label>}
+ <input type="hidden" name="product" value={known||product}/>
+ {choice&&<div className={known?'':'pair'}><label>Quantity ({measure==='KG'?'KG · Kilograms':'L · Litres'})<input type="number" name="litres" inputMode="decimal" step=".001" min=".001" max="1000000" required={!entry||entry.litres!=null} defaultValue={entry?entry.litres??'':1}/></label>
+ {known?<input type="hidden" name="unit" value={measure}/>:<label>Unit<select className="productSelect" name="unit" value={unit} onChange={ev=>select(ev.target.value)}><option value="L">L · Litres</option><option value="KG">KG · Kilograms</option></select></label>}</div>}
+ </>
+}
+function movements(rows,inside){
+ return rows.flatMap(e=>e.payments.filter(inside).map((p,i)=>({entry:e,payment:p,key:e.id+'-'+i}))).sort((a,b)=>b.payment.date.localeCompare(a.payment.date))
+}
+function EditEntry({entry:e,rows=[],cancel,submit}){
  const [kind,type]=useState(e.kind),[date,setDate]=useState(e.date),[value,total]=useState(String(e.amount/100))
  const [payments,set]=useState(()=>e.payments.map(p=>({...p,value:String(p.amount/100)})))
  const paid=payments.reduce((a,p)=>a+cents(p.value),0),balance=cents(value)-paid
@@ -308,17 +351,17 @@ function EditEntry({entry:e,cancel,submit}){
  function save(ev){
  ev.preventDefault()
  const data=new FormData(ev.currentTarget),get=k=>String(data.get(k)||'').trim()
- submit({...e,kind,date,name:get('name'),product:get('product'),location:get('location'),litres:kind==='Extra income'||!get('litres')?null:Number(get('litres')),amount:cents(value),closed:e.closed&&balance>0,payments:payments.map(p=>({date:p.date,method:p.method,amount:cents(p.value)}))})
+ submit({...e,kind,date,name:get('name'),product:get('product'),location:get('location'),unit:kind==='Extra income'?null:get('unit'),litres:kind==='Extra income'||!get('litres')?null:Number(get('litres')),amount:cents(value),closed:e.closed&&balance>0,payments:payments.map(p=>({date:p.date,method:p.method,amount:cents(p.value)}))})
  }
  return <form className="edit" onSubmit={save}>
  <h3>Edit entry</h3>
  <label>Type<select value={kind} onChange={ev=>type(ev.target.value)}>{['Sale','Purchase','Extra income'].map(k=><option key={k}>{k}</option>)}</select></label>
- {['name','product','location'].map((key,i)=><label key={key}>{['Name','Product or description','Village'][i]}<input required maxLength={150} name={key} defaultValue={e[key]}/></label>)}
+ {['name','location'].map((key,i)=><label key={key}>{['Name','Village'][i]}<input required maxLength={150} name={key} defaultValue={e[key]}/></label>)}
+ {kind==='Extra income'?<label>Description<input required name="product" defaultValue={e.product}/></label>:<ProductFields rows={rows} entry={e}/>}
  <label>Date<input type="date" required max={today()} value={date} onChange={ev=>{const d=ev.target.value;setDate(d);if(purchase)set(payments.map(p=>({...p,date:d})))}}/></label>
- {kind!=='Extra income'&&<label>Litre<input name="litres" type="number" min=".001" max="1000000" step=".001" defaultValue={e.litres??''}/></label>}
  <label>Total (₹)<input type="number" required min=".01" step=".01" value={value} onChange={ev=>total(ev.target.value)}/></label>
  {payments.map((p,i)=><section key={i}>
- <label>Payment {i+1} (₹)<input type="number" min=".01" step=".01" required value={p.value} onChange={ev=>update(i,{value:ev.target.value})}/></label>
+ <label>{purchase?'Amount paid':'Amount received'}{payments.length>1?' · '+(i+1):''} (₹)<input type="number" min=".01" step=".01" required value={p.value} onChange={ev=>update(i,{value:ev.target.value})}/></label>
  <label>Payment date<input type="date" min={date} max={purchase?date:today()} required value={p.date} onChange={ev=>update(i,{date:ev.target.value})}/></label>
  <Payment method={p.method} setMethod={method=>update(i,{method})}/>
  <button className="danger" type="button" onClick={()=>set(payments.filter((_,j)=>j!==i))}>Remove payment {i+1}</button></section>)}
@@ -350,46 +393,58 @@ if(!get("location")||!amount||amount>99999999999){E("Enter a village and a posit
 if(!get("name")||!get("product")){E("Enter a name and description.");return}
 const partial=cents(f.get("partial"))
 if(!purchase&&mode==="Part paid"&&partial>=amount){E("Part payment must be less than the total.");return}
-if(await save({id:draft,version:0,date,litres:kind==="Extra income"?null:Number(get("litres")),name:get("name"),product:get("product"),location:get("location"),kind,amount,closed:false,payments:paid?[{amount:partial||amount,date,method}]:[]})){
-id(crypto.randomUUID());form.reset();bump(n=>n+1);M("Paid");P("Google Pay");T("All entries");Q("");rangeSet("Month");setMonth(date.slice(0,7))}}
-const [range,rangeSet]=useState("Month"),[from,start]=useState(today()),[to,end]=useState(today())
+if(await save({id:draft,version:0,date,unit:kind==="Extra income"?null:get("unit"),litres:kind==="Extra income"?null:Number(get("litres")),name:get("name"),product:get("product"),location:get("location"),kind,amount,closed:false,payments:paid?[{amount:partial||amount,date,method}]:[]})){
+id(crypto.randomUUID());form.reset();bump(n=>n+1);M("Paid");P("Google Pay");T("All entries");Q("");if(!inMonth({date}))rangeSet("All time")}}
+const [range,rangeSet]=useState("All time"),[from,start]=useState(today()),[to,end]=useState(today())
 const bounds=range==="Today"?[now,now]:range==='Yesterday'?[offset(now,-1),offset(now,-1)]:range==='Last 7 days'?[offset(now,-6),now]:range==='Last 30 days'?[offset(now,-29),now]:range==='This year'?[now.slice(0,4)+'-01-01',now]:range==='Custom'?[from,to]:range==='All time'?['0001','9999']:[month+'-01',offset(dateMonth(month,1)+'-01',-1)]
 const inMonth=(x:{date:string})=>x.date>=bounds[0]&&x.date<=bounds[1]
 const reportMonth=range==='All time'?now.slice(0,7):bounds[1].slice(0,7)
 const current=rows.filter(inMonth),sales=current.filter(x=>x.kind!=="Purchase"),spent=sum(current.filter(x=>x.kind==="Purchase")),received=sum(rows.filter(x=>x.kind!=="Purchase").flatMap(x=>x.payments).filter(inMonth))
 const open=rows.filter(x=>!x.closed&&due(x)>0),pending=open.reduce((v,x)=>v+due(x),0)
-const list=(tab==="Pending"?open:tab==="Purchases"?current.filter(x=>x.kind==="Purchase"):tab==="Defaulted"?rows.filter(x=>x.closed):current).filter(e=>[e.name,e.product,e.location,e.kind,state(e),...e.payments.map(p=>p.method)].join(" ").toLowerCase().includes(q.trim().toLowerCase())).sort((a,b)=>b.date.localeCompare(a.date))
+const cashView=tab==='Received'||tab==='Net cash flow'
+const matches=e=>[e.name,e.product,e.location,e.kind,state(e),...e.payments.map(p=>p.method)].join(" ").toLowerCase().includes(q.trim().toLowerCase())
+const flow=cashView?movements(rows.filter(x=>matches(x)&&(tab!=='Received'||x.kind!=='Purchase')),inMonth):[]
+const list=cashView?flow.map(r=>r.entry):(tab==="Pending"?open:tab==="Purchases"?current.filter(x=>x.kind==="Purchase"):tab==="Defaulted"?rows.filter(x=>x.closed):current).filter(matches).sort((a,b)=>b.date.localeCompare(a.date))
+function jump(t){
+ T(t);Q('')
+ requestAnimationFrame(()=>{
+ const ledger=document.querySelector('.ledger')
+ ledger?.scrollTo(0,0);ledger?.focus({preventScroll:true});ledger?.scrollIntoView({block:'start'})
+ })
+}
 function shift(n:number){const d=new Date(month+"-01T12:00");d.setMonth(d.getMonth()+n);setMonth(d.getFullYear()+"-"+String(1+d.getMonth()).padStart(2,"0"))}
 const e=selected
 const warning=error&&<div role="alert">{error} <button onClick={()=>E("")}>Dismiss</button></div>
 return <><header><nav><strong><Brand/>I ROCK</strong><span><CalendarDays/>{fmt(now)}</span><button onClick={lock}><Lock/>Lock</button></nav></header>
 <main><section className="top"><div><h1>Daily Ledger</h1><p>{offline?"Offline · Showing last sync":"Shared ledger · "+season(now)[0]}</p></div>{range==="Month"&&<div className="month"><button aria-label="Previous month" onClick={()=>shift(-1)}><ChevronLeft/></button><label><CalendarDays/>{new Date(month+"-01T12:00").toLocaleDateString("en-IN",{month:"long",year:"numeric"})}<input type="month" value={month} onChange={ev=>ev.target.value&&setMonth(ev.target.value)} onClick={ev=>ev.currentTarget.showPicker?.()}/></label><button aria-label="Next month" onClick={()=>shift(1)}><ChevronRight/></button></div>}</section><section className="range"><select aria-label="Date range" value={range} onChange={ev=>{const r=ev.target.value;if(r==='This month'||r==='Last month'){setMonth(dateMonth(now.slice(0,7),r==='Last month'?-1:0));rangeSet('Month')}else rangeSet(r)}}>{['Month','Today','Yesterday','Last 7 days','Last 30 days','This month','Last month','This year','All time','Custom'].map(r=><option key={r}>{r}</option>)}</select>{range==='Custom'?<div className="pair"><label>From<input type="date" value={from} max={to} onChange={e=>e.target.value&&start(e.target.value>to?to:e.target.value)}/></label><label>To<input type="date" min={from} max={now} value={to} onChange={e=>e.target.value&&end(e.target.value<from?from:e.target.value)}/></label></div>:range!=='All time'&&<small>{fmt(bounds[0])}{bounds[1]!==bounds[0]&&' – '+fmt(bounds[1])}</small>}</section>
 
-<div className="stats">{["Total income","Purchases","Pending","Net profit"].map((t,i)=>{const Icon=[Wallet,ShoppingBag,Clock3,TrendingUp][i];return <article key={t}><div><Icon/>{t}</div><strong className={rupee([received,spent,pending,received-spent][i]).length>7?"long":""}>{ready?rupee([received,spent,pending,received-spent][i]):"—"}</strong><small>{["Money received","Money spent",open.length+" unpaid · all months","Income − purchases"][i]}</small><Art i={i}/></article>})}</div>
+<div className="stats">{["Received","Purchases","Pending","Net cash flow"].map((t,i)=>{const Icon=[Wallet,ShoppingBag,Clock3,TrendingUp][i];return <article key={t}><button type="button" className="cardLink" aria-label={'View '+t+' entries'} onClick={()=>jump(t)}></button><div><Icon/>{t}</div><strong className={rupee([received,spent,pending,received-spent][i]).length>7?"long":""}>{ready?rupee([received,spent,pending,received-spent][i]):"—"}</strong><small>{["Money received","Money spent",open.length+" unpaid · all months","Received − spent"][i]}</small><Art i={i}/></article>})}</div>
 {!e&&warning}
-<div className="jump"><button onClick={()=>document.querySelector(".ledger")?.scrollIntoView()}>View entries <ChevronDown/></button><button onClick={()=>{T("Pending");Q("");document.querySelector(".ledger")?.scrollIntoView()}}>Pending ({open.length})</button></div><div className="columns"><form className="panel" onSubmit={ev=>{ev.preventDefault();create(ev.currentTarget)}}><h2><Plus/>New entry</h2>
+<div className="jump"><button onClick={()=>jump('All entries')}>View entries <ChevronDown/></button><button onClick={()=>jump('Pending')}>Pending ({open.length})</button></div><div className="columns"><form className="panel" onSubmit={ev=>{ev.preventDefault();create(ev.currentTarget)}}><h2><Plus/>New entry</h2>
 <fieldset key={revision} disabled={busy||!ready}>
 <div className="choices types">{["Sale","Purchase","Extra income"].map(k=><button type="button" key={k} aria-pressed={kind===k} onClick={()=>{K(k);M("Paid");E("")}}>{k}</button>)}</div>
-{[["name",purchase?"Supplier name":kind==="Sale"?"Customer name":"Income source","Enter name",UserRound],["product",kind==="Extra income"?"Description":"Product",kind==="Extra income"?"What was this for?":"Enter product name",Package],["location","Village / location","Enter village name",MapPin]].map(([key,label,placeholder,Icon]:any,i)=><div key={key}>
-{i===2&&<div className="pair"><label>Total (₹)<Suggest name="amount" rows={rows} Icon={IndianRupee} placeholder="0.00"/></label><label>Date<input required type="date" name="date" key={now} max={now} defaultValue={now}/></label></div>}
-{i===2&&kind!=="Extra income"&&<label>Litre<input type="number" name="litres" inputMode="decimal" step="0.001" min="0.001" max="1000000" required defaultValue="1"/></label>}<label>{label}<Suggest name={key} rows={rows} Icon={Icon} placeholder={placeholder}/></label></div>)}
+<label>{purchase?"Supplier name":kind==="Sale"?"Customer name":"Income source"}<Suggest name="name" rows={rows} Icon={UserRound} placeholder="Enter name"/></label>
+<label>Village / location<Suggest name="location" rows={rows} Icon={MapPin} placeholder="Enter village name"/></label>
+{kind==="Extra income"?<label>Description<Suggest name="product" rows={rows} Icon={Package} placeholder="What was this for?"/></label>:<ProductFields rows={rows} entry={null}/>}
+<div className="pair"><label>Total (₹)<Suggest name="amount" rows={rows} Icon={IndianRupee} placeholder="0.00"/></label><label>Date<input required type="date" name="date" key={now} max={now} defaultValue={now}/></label></div>
 {!purchase&&<><label>Payment status</label><div className="choices">{["Paid","Part paid","Yet to pay"].map(m=><button type="button" key={m} aria-pressed={mode===m} onClick={()=>M(m)}>{m}</button>)}</div>{mode==="Part paid"&&<label>Amount received (₹)<input type="number" inputMode="decimal" step=".01" min=".01" name="partial" required/></label>}</>}
 {paid&&<><label>Payment method</label><Payment method={method} setMethod={P}/></>}
 <button className="primary"><Plus/>{busy?"Saving…":"Save entry"}</button></fieldset></form>
-<section className="panel ledger"><div className="head"><h2><ReceiptText/>Entries</h2><span><Search/><input type="search" placeholder="Search entries" aria-label="Search entries" value={q} onChange={ev=>Q(ev.target.value)}/></span></div>
-<div className="tabs">{["All entries","Pending","Purchases","Defaulted"].map(t=><button key={t} aria-pressed={tab===t} onClick={()=>{T(t);Q("")}}>{t}{t==="Pending"&&<em>{open.length}</em>}</button>)}</div>
+<section className="panel ledger" tabIndex={-1}><div className="head"><h2><ReceiptText/>{cashView?tab:"Entries"}</h2><span><Search/><input type="search" placeholder="Search entries" aria-label="Search entries" value={q} onChange={ev=>Q(ev.target.value)}/></span></div>
+<div className="tabs">{["All entries","Pending","Purchases","Defaulted",...(cashView?[tab]:[])].map(t=><button key={t} aria-pressed={tab===t} onClick={()=>{T(t);Q("")}}>{t}{t==="Pending"&&<em>{open.length}</em>}</button>)}</div>
 {(tab==="Pending"||tab==="Defaulted")&&<p>Showing {tab.toLowerCase()} balances across all months.</p>}
-{!list.length?<div className="empty"><img src="/ledger.svg" alt=""/><h3>{!ready?"Loading entries…":q?"No matching entries":tab==="All entries"?"No entries yet":"No "+tab.toLowerCase()+" entries"}</h3><p>{q?"Try another name, product or location.":tab==="All entries"?"Add a sale, purchase or extra income to get started.":"Entries will appear here automatically."}</p></div>:list.map(x=><button className="row" key={x.id} onClick={()=>{S(x);A((due(x)/100).toString());PM("Google Pay");H("");E("")}}><b>{x.name.slice(0,1).toUpperCase()}</b><div>{x.name}<small>{x.product}{x.litres?" · "+x.litres+" L":""} · {x.kind}</small><small>{fmt(x.date)}{x.location&&" · "+x.location}</small></div><div>{x.kind==="Purchase"?"−":""}{rupee(x.amount)}<small className={due(x)?"orange":"green"}>{state(x)}{due(x)>0&&" · "+rupee(due(x))}</small></div><ChevronRight/></button>)}
-<footer>Sales & extra income logged <strong>{rupee(sum(sales))}</strong></footer></section></div><Insights rows={rows} month={reportMonth} now={now} inMonth={inMonth}/><Extras/><SeasonPanel theme={season(now)}/><button className="signout" onClick={lock}>Sign out of this device</button></main>
+{cashView&&<p>Each payment appears on the day it was {tab==='Received'?'received':'received or spent'}. Tap a payment to see the full entry.</p>}
+{!list.length?<div className="empty"><img src="/ledger.svg" alt=""/><h3>{!ready?"Loading entries…":q?"No matching entries":tab==="All entries"?"No entries yet":"No "+tab.toLowerCase()+" entries"}</h3><p>{q?"Try another name, product or location.":tab==="All entries"?"Add a sale, purchase or extra income to get started.":"Entries will appear here automatically."}</p></div>:list.map((x,i)=><button className="row" key={cashView?flow[i].key:x.id} onClick={()=>{S(x);A((due(x)/100).toString());PM("Google Pay");H("");E("")}}><b>{x.name.slice(0,1).toUpperCase()}</b><div>{x.name}<small>{x.product}{x.litres?" · "+x.litres+" "+unitOf(x.product,x.unit):""} · {x.kind}</small><small>{fmt(cashView?flow[i].payment.date:x.date)}{x.location&&" · "+x.location}</small></div><div>{x.kind==="Purchase"?"−":""}{rupee(cashView?flow[i].payment.amount:tab==="Pending"?due(x):x.amount)}{cashView?<small>{flow[i].payment.method}</small>:<small className={due(x)?"orange":"green"}>{state(x)}{tab!=="Pending"&&due(x)>0&&" · "+rupee(due(x))}</small>}</div><ChevronRight/></button>)}
+<footer>{cashView?tab:tab==='All entries'?'Sales & extra income logged':tab} <strong>{rupee(cashView?flow.reduce((n,r)=>n+(r.entry.kind==='Purchase'?-1:1)*r.payment.amount,0):tab==='Pending'||tab==='Defaulted'?list.reduce((n,r)=>n+due(r),0):sum(list.filter(r=>tab==='Purchases'||r.kind!=='Purchase')))}</strong></footer></section></div><Insights rows={rows} month={reportMonth} now={now} inMonth={inMonth}/><Extras/><SeasonPanel theme={season(now)}/><button className="signout" onClick={lock}>Sign out of this device</button></main>
 {note&&<aside role="status"><Check/>{note}</aside>}
 {e&&<dialog ref={el=>{if(el&&!el.open)el.showModal()}} onCancel={()=>S(null)}><div className="head"><h2>{e.name}</h2><button aria-label="Close" onClick={()=>S(null)}><X/></button></div>
-<p>{e.kind} · {fmt(e.date)} · {e.product}{e.litres?" · "+e.litres+" L":""} {e.location&&" · "+e.location}</p>
+<p>{e.kind} · {fmt(e.date)} · {e.product}{e.litres?" · "+e.litres+" "+unitOf(e.product,e.unit):""} {e.location&&" · "+e.location}</p>
 <h3>{rupee(e.amount)} · {state(e)}</h3>
 {e.payments.map((p,i)=><p key={i}>{fmt(p.date)} · {p.method} · {rupee(p.amount)}</p>)}
 {!!due(e)&&<h3 className="orange">{e.closed?"Defaulted":"Remaining"} {rupee(due(e))}</h3>}
 {warning}
 <fieldset disabled={busy}>
-{action==='Edit'?<EditEntry entry={e} cancel={()=>{H('');E('')}} submit={async next=>{if(await save(next,false,true)){T('All entries');Q('');setMonth(next.date.slice(0,7));rangeSet('Month')}}}/>:action?<><p>{action==="Delete"?"Remove this entry and its payments from the ledger?":"Mark the remaining amount as defaulted? Previous payments will be kept."}</p><div className="choices"><button onClick={()=>H("")}>Cancel</button><button className="danger" onClick={()=>save({...e,closed:action==="Delete"?e.closed:true},action==="Delete")}>Confirm {action.toLowerCase()}</button></div></>:<>
+{action==='Edit'?<EditEntry rows={rows} entry={e} cancel={()=>{H('');E('')}} submit={async next=>{if(await save(next,false,true)){T('All entries');Q('');if(!inMonth(next))rangeSet('All time')}}}/>:action?<><p>{action==="Delete"?"Remove this entry and its payments from the ledger?":"Mark the remaining amount as defaulted? Previous payments will be kept."}</p><div className="choices"><button onClick={()=>H("")}>Cancel</button><button className="danger" onClick={()=>save({...e,closed:action==="Delete"?e.closed:true},action==="Delete")}>Confirm {action.toLowerCase()}</button></div></>:<>
 <button className="primary" onClick={()=>H("Edit")}>Edit entry</button>{e.closed?<button onClick={()=>save({...e,closed:false})}>Reopen balance</button>:!!due(e)&&<form onSubmit={ev=>{ev.preventDefault();const date=String(new FormData(ev.currentTarget).get("received"));save({...e,payments:[...e.payments,{amount:Math.round(Number(amount)*100),method:payMethod,date}]})}}>
 <label>Payment amount (₹)<input required type="number" inputMode="decimal" value={amount} onChange={ev=>A(ev.target.value)} min=".01" step=".01" max={due(e)/100}/></label>
 <div className="choices"><button type="button" onClick={()=>A(String(Math.round(due(e)/2)/100))}>Half balance</button><button type="button" onClick={()=>A(String(due(e)/100))}>Full balance</button></div>

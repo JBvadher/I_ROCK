@@ -15,7 +15,10 @@ export async function tables(db){
 }
 export async function session(db,req){
  const token=req.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-rock10=([0-9a-f-]{72})(?:;|$)/)?.[1]
- const id=token?await hash(token):'-'
+ // Mobile device cookies require an additional page-only value, discarded on background or close.
+ const page=req.headers.get('X-Ledger-Page')||''
+ if(page&&!/^[0-9a-f-]{36}$/.test(page))return new Response(null,{status:400})
+ const id=token?await hash(token+page):'-'
  const now=Date.now()
  const device=token?await db.prepare('SELECT owner,expiry FROM devices WHERE id=? AND expiry>? AND expiry<=?').bind(id,now,now+600000).first():null
  const owner='admin',ok=device?.owner===owner
@@ -26,7 +29,7 @@ export async function session(db,req){
  const {pin,op}=await req.json()
  if(op==='lock'){
  await db.prepare('DELETE FROM devices WHERE id=?').bind(id).run()
- return send({ok:false},200,'; Max-Age=0')
+ return send({ok:false},200,req.headers.get('X-Background')?'':'; Max-Age=0')
  }
  if(typeof pin!=='string'||!/^\d{4}$/.test(pin))return send({error:'Enter four digits.'},400)
  if(op!=='unlock')return send({error:'Use the shared PIN.'},403)
@@ -38,6 +41,6 @@ export async function session(db,req){
  await db.prepare('UPDATE pins SET tries=0,reset=0 WHERE owner=?').bind(owner).run()
  const secret=crypto.randomUUID()+crypto.randomUUID()
  await db.prepare('DELETE FROM devices WHERE expiry<=?').bind(now).run()
- await db.prepare('INSERT INTO devices VALUES(?,?,?)').bind(await hash(secret),owner,now+600000).run()
+ await db.prepare('INSERT INTO devices VALUES(?,?,?)').bind(await hash(secret+page),owner,now+600000).run()
  return send({ok:true,remaining:600000},200,secret+'; Max-Age=600')
 }

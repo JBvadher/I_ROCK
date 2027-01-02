@@ -12,7 +12,10 @@ function checked(e,legacy){
  if(total>e.amount||e.closed&&total===e.amount||e.kind==='Purchase'&&total!==e.amount)return null
  const {id,name,product,location,amount:price,kind,date:day,closed}=e
  if(e.litres!=null&&(!Number.isFinite(e.litres)||e.litres<=0||e.litres>1000000))return null
- return {id,name,product,location,litres:e.litres??null,amount:price,kind,date:day,closed,payments:e.payments.map(({date,amount,method})=>({date,amount,method}))}
+ if(e.unit!=null&&!['L','KG'].includes(e.unit))return null
+ const label=product.trim().replace(/\s+/g,' ').toLowerCase()
+ const unit=kind==='Extra income'?null:label==='a to z'?'KG':['netliv','involon'].includes(label)?'L':e.unit||'L'
+ return {id,name,product,location,unit,litres:e.litres??null,amount:price,kind,date:day,closed,payments:e.payments.map(({date,amount,method})=>({date,amount,method}))}
 }
 export async function init(db){await db.prepare(schema).run()}
 export async function write(db,role,{op,entry}){
